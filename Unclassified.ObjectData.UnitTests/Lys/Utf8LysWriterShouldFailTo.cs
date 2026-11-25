@@ -32,24 +32,28 @@ public class Utf8LysWriterShouldFailTo
 	}
 
 	[TestMethod]
-	public void StartObjectWithoutPropertyName()
+	[DataRow(nameof(Utf8LysWriter.StartObject))]
+	[DataRow(nameof(Utf8LysWriter.StartList))]
+	public void StartObjectOrListWithoutPropertyName(string methodName)
 	{
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
+		Assert.ThrowsExactly<InvalidOperationException>(() => CallStartMethod(writer, methodName));
 	}
 
 	[TestMethod]
-	public void StartObjectAfterValue()
+	[DataRow(nameof(Utf8LysWriter.StartObject))]
+	[DataRow(nameof(Utf8LysWriter.StartList))]
+	public void StartObjectOrListAfterValue(string methodName)
 	{
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
 		writer.WriteStringProperty("a", "b");
-		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
+		Assert.ThrowsExactly<InvalidOperationException>(() => CallStartMethod(writer, methodName));
 	}
 
 	[TestMethod]
@@ -61,27 +65,6 @@ public class Utf8LysWriterShouldFailTo
 		writer.StartList();
 		writer.StartList();
 		writer.StartList();
-		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
-	}
-
-	[TestMethod]
-	public void StartListWithoutPropertyName()
-	{
-		var stream = new MemoryStream();
-		var writer = new Utf8LysWriter(stream, new());
-
-		writer.StartObject();
-		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
-	}
-
-	[TestMethod]
-	public void StartListAfterValue()
-	{
-		var stream = new MemoryStream();
-		var writer = new Utf8LysWriter(stream, new());
-
-		writer.StartObject();
-		writer.WriteStringProperty("a", "b");
 		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
 	}
 
@@ -107,23 +90,15 @@ public class Utf8LysWriterShouldFailTo
 	}
 
 	[TestMethod]
-	public void WritePropertyNameWithLeadingSpace()
+	[DataRow(" a")]
+	[DataRow("a\t")]
+	public void WritePropertyNameWithSurroundingWhitespace(string propertyName)
 	{
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(" a"));
-	}
-
-	[TestMethod]
-	public void WritePropertyNameWithTrailingTab()
-	{
-		var stream = new MemoryStream();
-		var writer = new Utf8LysWriter(stream, new());
-
-		writer.StartObject();
-		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName("a\t"));
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(propertyName));
 	}
 
 	[TestMethod]
@@ -135,5 +110,23 @@ public class Utf8LysWriterShouldFailTo
 		writer.StartObject();
 		writer.WritePropertyName("a");
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("b"));
+	}
+
+	private static void CallStartMethod(Utf8LysWriter writer, string methodName)
+	{
+		switch (methodName)
+		{
+			case nameof(Utf8LysWriter.StartObject):
+				writer.StartObject();
+				break;
+			case nameof(Utf8LysWriter.StartList):
+				writer.StartList();
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(
+					nameof(methodName),
+					methodName,
+					"Unknown method name.");
+		}
 	}
 }

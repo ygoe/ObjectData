@@ -159,9 +159,11 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 
 ### Projects and naming
 
-- Unit tests live in `Unclassified.ObjectData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows.
+- Unit tests live in `Unclassified.ObjectData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows. Tests of the failure behaviour of that type (exceptions, rejected input) go into a second class `XxxShouldFailTo` next to it, with method names that complete that sentence (`ReadRootValue`).
 - Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`AddItemWithDuplicateKey`, not `AddAnItemWithADuplicateKey`).
 - A test file mirrors the directory and namespace of the type under test: `Unclassified.ObjectData/Lys/LysException.cs` is tested in `Unclassified.ObjectData.UnitTests/Lys/LysExceptionShould.cs`, namespace `Unclassified.ObjectData.UnitTests.Lys`. Split a large test class into partial class files by domain, like other classes.
+- A type that is split into partial files by domain may have one test class per part, named `<Type><Domain>Should` (`ObjectGraphLysShould` for `ObjectGraph.Lys.cs`), when the parts have mirrored APIs whose tests would otherwise share their names.
+- Generator behaviour is tested through the code generated for the shared model in `Models/`. Such a test class is named after the generated behaviour it shows (`SerializedNamesShould`), not after a generator type, and lives in the test project root rather than mirroring the generator project's directories.
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
 - Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the IDs of its test objects or the files it expects in its directory.
