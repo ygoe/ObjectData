@@ -1,6 +1,6 @@
 using Unclassified.ObjectData.Attributes;
 
-namespace Unclassified.ObjectData.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Models;
 
 public struct SimpleForeignModel
 {

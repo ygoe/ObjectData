@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Unclassified.ObjectData.Lys;
 
-namespace Unclassified.ObjectData.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Models;
 
 [TestClass]
 public class JsonObjectSerializerShould

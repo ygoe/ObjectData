@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="Unclassified.ObjectData.UnitTests.Models" />
+    <Using Include="Unclassified.ObjectData.UnitTests.TestSupport" />
   </ItemGroup>
 
 </Project>

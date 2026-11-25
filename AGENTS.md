@@ -19,7 +19,7 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 
 - **Unclassified.ObjectData** (net9.0, AOT-compatible): the runtime. It holds `ObjectGraph`, `ObjectCollection<TObject, TKey>`, the attributes, the serialization interfaces and the Lys reader/writer.
 - **Unclassified.ObjectData.Generators** (netstandard2.0, Roslyn `IIncrementalGenerator`s): it generates the code for user types. It must stay netstandard2.0 (polyfills are in `Util/NetStandardCompatibility.cs`). Generator models must be value-equatable for incremental caching, so use records and `EquatableList<T>`, not plain lists or symbols.
-- **Unclassified.ObjectData.UnitTests**: it references the generator as an analyzer (`OutputItemType="Analyzer"`). `Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
+- **Unclassified.ObjectData.UnitTests**: it references the generator as an analyzer (`OutputItemType="Analyzer"`). `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
 
 ## Architecture
 
@@ -179,7 +179,8 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 ### Test doubles
 
 - Use real collaborators, not a mocking library. The only boundary to the outside world is the file system: a test of a single document reads from or writes to a `MemoryStream`, and a test of the `…Files` methods uses a real temporary directory that it deletes afterwards (`TempDirectory`).
-- Keep shared test setup in helpers in a `TestSupport/` directory of the test project.
+- Keep shared test setup in helpers in a `TestSupport/` directory of the test project, namespace `Unclassified.ObjectData.UnitTests.TestSupport`, which the test project imports globally.
+- The shared test model and the custom serializers it uses live in `Models/`, namespace `Unclassified.ObjectData.UnitTests.Models`, which the test project imports globally. A serializer extension class must stay in the namespace of the model class that uses it, because the generated code finds its extension methods through that namespace.
 
 ### Test data
 

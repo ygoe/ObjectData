@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Unclassified.ObjectData.Lys;
 
-namespace Unclassified.ObjectData.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Models;
 
 public class ForeignModel
 {

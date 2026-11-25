@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
 using Unclassified.ObjectData.Attributes;
 
-namespace Unclassified.ObjectData.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Models;
 
 [GenerateInitialization]
 public partial class MyObjectGraph : ObjectGraph

@@ -1,5 +1,3 @@
-using Unclassified.ObjectData.UnitTests.Util;
-
 namespace Unclassified.ObjectData.UnitTests;
 
 [TestClass]

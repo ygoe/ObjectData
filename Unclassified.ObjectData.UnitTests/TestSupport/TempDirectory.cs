@@ -1,4 +1,4 @@
-namespace Unclassified.ObjectData.UnitTests.Util;
+namespace Unclassified.ObjectData.UnitTests.TestSupport;
 
 internal class TempDirectory : IDisposable
 {

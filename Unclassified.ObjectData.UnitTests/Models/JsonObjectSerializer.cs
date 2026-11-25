@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 using Unclassified.ObjectData.Lys;
 
 // This serializer extensions class must be in the same namespace as the model class that has a
-// property of a type that this calss can serialize.
-namespace Unclassified.ObjectData.UnitTests;
+// property of a type that this class can serialize.
+namespace Unclassified.ObjectData.UnitTests.Models;
 
 internal static class JsonObjectSerializer
 {
