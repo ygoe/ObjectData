@@ -276,6 +276,11 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		}
 	}
 
+	private void RaiseCollectionChanged(ObjectCollectionChangeType changeType, TObject? item = null)
+	{
+		CollectionChanged?.Invoke(this, new() { ChangeType = changeType, Item = item });
+	}
+
 	#region IDictionary and ICollection members
 
 	[ExcludeFromCodeCoverage]
@@ -287,7 +292,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 	{
 		objects.Clear();
 		SetModified();
-		CollectionChanged?.Invoke(this, new() { ChangeType = ObjectCollectionChangeType.Reset });
+		RaiseCollectionChanged(ObjectCollectionChangeType.Reset);
 	}
 
 	IEnumerator IEnumerable.GetEnumerator()
@@ -314,19 +319,11 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 			{
 				// The replaced item may be in a different partition than the new one
 				SetModified(oldItem);
-				CollectionChanged?.Invoke(this, new()
-				{
-					ChangeType = ObjectCollectionChangeType.Removed,
-					Item = oldItem
-				});
+				RaiseCollectionChanged(ObjectCollectionChangeType.Removed, oldItem);
 			}
 			objects[key] = value;
 			SetModified(value);
-			CollectionChanged?.Invoke(this, new()
-			{
-				ChangeType = ObjectCollectionChangeType.Added,
-				Item = value
-			});
+			RaiseCollectionChanged(ObjectCollectionChangeType.Added, value);
 		}
 	}
 
@@ -342,11 +339,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		{
 			objects.Remove(key);
 			SetModified(item);
-			CollectionChanged?.Invoke(this, new()
-			{
-				ChangeType = ObjectCollectionChangeType.Removed,
-				Item = item
-			});
+			RaiseCollectionChanged(ObjectCollectionChangeType.Removed, item);
 			return true;
 		}
 		return false;
@@ -357,11 +350,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 	{
 		objects.Add(key, value);
 		SetModified(value);
-		CollectionChanged?.Invoke(this, new()
-		{
-			ChangeType = ObjectCollectionChangeType.Added,
-			Item = value
-		});
+		RaiseCollectionChanged(ObjectCollectionChangeType.Added, value);
 	}
 
 	[ExcludeFromCodeCoverage]
@@ -380,11 +369,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 	{
 		((ICollection<KeyValuePair<TKey, TObject>>)objects).Add(item);
 		SetModified(item.Value);
-		CollectionChanged?.Invoke(this, new()
-		{
-			ChangeType = ObjectCollectionChangeType.Added,
-			Item = item.Value
-		});
+		RaiseCollectionChanged(ObjectCollectionChangeType.Added, item.Value);
 	}
 
 	[ExcludeFromCodeCoverage]
@@ -405,11 +390,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		if (((ICollection<KeyValuePair<TKey, TObject>>)objects).Remove(item))
 		{
 			SetModified(item.Value);
-			CollectionChanged?.Invoke(this, new()
-			{
-				ChangeType = ObjectCollectionChangeType.Removed,
-				Item = item.Value
-			});
+			RaiseCollectionChanged(ObjectCollectionChangeType.Removed, item.Value);
 			return true;
 		}
 		return false;
@@ -429,11 +410,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 	{
 		AddInternal(item);
 		SetModified(item);
-		CollectionChanged?.Invoke(this, new()
-		{
-			ChangeType = ObjectCollectionChangeType.Added,
-			Item = item
-		});
+		RaiseCollectionChanged(ObjectCollectionChangeType.Added, item);
 	}
 
 	// Called during initial read
@@ -460,11 +437,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		if (objects.Remove(key))
 		{
 			SetModified(item);
-			CollectionChanged?.Invoke(this, new()
-			{
-				ChangeType = ObjectCollectionChangeType.Removed,
-				Item = item
-			});
+			RaiseCollectionChanged(ObjectCollectionChangeType.Removed, item);
 			return true;
 		}
 		return false;
