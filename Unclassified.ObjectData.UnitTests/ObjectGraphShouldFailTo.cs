@@ -7,6 +7,6 @@ public class ObjectGraphShouldFailTo
 	public void FindWrongKeyType()
 	{
 		var objectGraph = new MyObjectGraph();
-		Assert.ThrowsException<InvalidCastException>(() => objectGraph.Universities.Find("abc"));
+		Assert.ThrowsExactly<InvalidCastException>(() => objectGraph.Universities.Find("abc"));
 	}
 }

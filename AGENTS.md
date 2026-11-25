@@ -6,9 +6,9 @@ A .NET library that persists an in-memory graph of keyed object collections to L
 
 ```powershell
 dotnet build Unclassified.ObjectData.sln
-dotnet test Unclassified.ObjectData.sln
-dotnet test --filter "FullyQualifiedName~ObjectGraphLysShould"
-dotnet test --filter "FullyQualifiedName=Unclassified.ObjectData.UnitTests.ObjectGraphLysShould.ReadNullTypeName"
+dotnet test --project Unclassified.ObjectData.UnitTests
+dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualifiedName~ObjectGraphLysShould"
+dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualifiedName=Unclassified.ObjectData.UnitTests.ObjectGraphLysShould.ReadNullTypeName"
 ```
 
 - `Directory.Build.props` sends all build output to `artifacts/` (`artifacts/bin/<project>/debug`, `artifacts/obj/...`), not to per-project `bin/obj`.
@@ -154,3 +154,38 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 - When adding or changing a public, protected or exported member, give it a comment that at least states what it does. Also describe private members where it provides value and cannot easily be derived from the code. Prefer a more descriptive name over a simple description, e.g. `modifiedPartitions` instead of `partitions` with a comment stating "the partitions that were modified".
 - Use XML doc comments with a `<summary>` element for the most important part and an optional `<remarks>` for details or the why. `<param>` and `<returns>` may be omitted if obvious from the names; but must be complete if used. An `async Task` method without a true return value needs no `<returns>`. Keep `<param>` tags and contents in one line and indent wrapped lines with two spaces. Use `<para>` for longer remarks.
 - In XML doc comments, refer to types and members with `<see cref="..."/>` and to parameters with `<paramref name="..."/>` (or `<typeparamref name="..."/>`), so the references follow renames.
+
+## Unit test guidelines
+
+### Projects and naming
+
+- Unit tests live in `Unclassified.ObjectData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows.
+- Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`AddItemWithDuplicateKey`, not `AddAnItemWithADuplicateKey`).
+- A test file mirrors the directory and namespace of the type under test: `Unclassified.ObjectData/Lys/LysException.cs` is tested in `Unclassified.ObjectData.UnitTests/Lys/LysExceptionShould.cs`, namespace `Unclassified.ObjectData.UnitTests.Lys`. Split a large test class into partial class files by domain, like other classes.
+- Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
+- Separate arrange, act and assert by blank lines.
+- Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the IDs of its test objects or the files it expects in its directory.
+- Tests run in parallel per method. Mark a test that changes static state `[DoNotParallelize]`, on the line of `[TestMethod]`: `[TestMethod, DoNotParallelize]`.
+
+### Where test knowledge goes
+
+- This file only holds what applies to more than one test class. A detail of one test helper goes into the helper's header comments, and a detail of one test class into its `<remarks>`.
+
+### Test project setup
+
+- Make the library's internal types visible to the test project with `InternalsVisibleTo`, so tests can call them directly instead of making them public.
+- Run the tests with `dotnet test --project Unclassified.ObjectData.UnitTests`. `global.json` selects the Microsoft.Testing.Platform runner, so the test project must keep `EnableMSTestRunner`.
+
+### Test doubles
+
+- Use real collaborators, not a mocking library. The only boundary to the outside world is the file system: a test of a single document reads from or writes to a `MemoryStream`, and a test of the `…Files` methods uses a real temporary directory that it deletes afterwards (`TempDirectory`).
+- Keep shared test setup in helpers in a `TestSupport/` directory of the test project.
+
+### Test data
+
+- Build values that the code under test receives from a file the way they arrive, e.g. parse Lys or JSON from text instead of constructing the objects in code. A value set in code can have a different runtime type, and the test would fail, or pass, for a reason that does not occur in operation.
+
+### Shared state
+
+- A test never depends on what an earlier test left behind: it creates the object graph and the files it needs itself.
+- A test that changes static state restores it in `finally`, in addition to being marked `[DoNotParallelize]`, so that later tests see the original value.

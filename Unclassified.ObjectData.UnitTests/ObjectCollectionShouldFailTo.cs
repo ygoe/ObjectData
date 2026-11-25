@@ -21,7 +21,7 @@ public class ObjectCollectionShouldFailTo
 
 		objectGraph.Universities.Add(uni1);
 
-		Assert.ThrowsException<ArgumentException>(() => objectGraph.Universities.Add(uni2));
+		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.Universities.Add(uni2));
 	}
 
 	[TestMethod]
@@ -33,6 +33,6 @@ public class ObjectCollectionShouldFailTo
 			KeySelector = x => x.Id
 		};
 
-		Assert.ThrowsException<NotSupportedException>(() => collection.GetUniqueKey());
+		Assert.ThrowsExactly<NotSupportedException>(() => collection.GetUniqueKey());
 	}
 }

@@ -1,4 +1,6 @@
-namespace Unclassified.ObjectData.Lys.UnitTests;
+using Unclassified.ObjectData.Lys;
+
+namespace Unclassified.ObjectData.UnitTests.Lys;
 
 [TestClass]
 public class LysExceptionShould

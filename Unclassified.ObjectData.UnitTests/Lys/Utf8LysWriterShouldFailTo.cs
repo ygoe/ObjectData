@@ -1,6 +1,7 @@
 using System.Text;
+using Unclassified.ObjectData.Lys;
 
-namespace Unclassified.ObjectData.Lys.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Lys;
 
 [TestClass]
 public class Utf8LysWriterShouldFailTo
@@ -12,7 +13,7 @@ public class Utf8LysWriterShouldFailTo
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsException<ArgumentException>(() => writer.WriteComment("abc", " x"));
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WriteComment("abc", " x"));
 	}
 
 	[TestMethod]
@@ -27,7 +28,7 @@ public class Utf8LysWriterShouldFailTo
 		writer.WritePropertyName("a");
 		writer.StartObject();
 		writer.WritePropertyName("a");
-		Assert.ThrowsException<InvalidOperationException>(writer.StartObject);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
 	}
 
 	[TestMethod]
@@ -37,7 +38,7 @@ public class Utf8LysWriterShouldFailTo
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsException<InvalidOperationException>(writer.StartObject);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
 	}
 
 	[TestMethod]
@@ -48,7 +49,7 @@ public class Utf8LysWriterShouldFailTo
 
 		writer.StartObject();
 		writer.WriteStringProperty("a", "b");
-		Assert.ThrowsException<InvalidOperationException>(writer.StartObject);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
 	}
 
 	[TestMethod]
@@ -60,7 +61,7 @@ public class Utf8LysWriterShouldFailTo
 		writer.StartList();
 		writer.StartList();
 		writer.StartList();
-		Assert.ThrowsException<InvalidOperationException>(writer.StartList);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
 	}
 
 	[TestMethod]
@@ -70,7 +71,7 @@ public class Utf8LysWriterShouldFailTo
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsException<InvalidOperationException>(writer.StartList);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
 	}
 
 	[TestMethod]
@@ -81,7 +82,7 @@ public class Utf8LysWriterShouldFailTo
 
 		writer.StartObject();
 		writer.WriteStringProperty("a", "b");
-		Assert.ThrowsException<InvalidOperationException>(writer.StartList);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
 	}
 
 	[TestMethod]
@@ -93,7 +94,7 @@ public class Utf8LysWriterShouldFailTo
 		writer.StartObject();
 		writer.WriteStringProperty("a", "b");
 		writer.EndObjectOrList();
-		Assert.ThrowsException<InvalidOperationException>(writer.EndObjectOrList);
+		Assert.ThrowsExactly<InvalidOperationException>(writer.EndObjectOrList);
 	}
 
 	[TestMethod]
@@ -102,7 +103,7 @@ public class Utf8LysWriterShouldFailTo
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());
 
-		Assert.ThrowsException<InvalidOperationException>(() => writer.WritePropertyName("a"));
+		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("a"));
 	}
 
 	[TestMethod]
@@ -112,7 +113,7 @@ public class Utf8LysWriterShouldFailTo
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsException<ArgumentException>(() => writer.WritePropertyName(" a"));
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(" a"));
 	}
 
 	[TestMethod]
@@ -122,7 +123,7 @@ public class Utf8LysWriterShouldFailTo
 		var writer = new Utf8LysWriter(stream, new());
 
 		writer.StartObject();
-		Assert.ThrowsException<ArgumentException>(() => writer.WritePropertyName("a\t"));
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName("a\t"));
 	}
 
 	[TestMethod]
@@ -133,6 +134,6 @@ public class Utf8LysWriterShouldFailTo
 
 		writer.StartObject();
 		writer.WritePropertyName("a");
-		Assert.ThrowsException<InvalidOperationException>(() => writer.WritePropertyName("b"));
+		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("b"));
 	}
 }

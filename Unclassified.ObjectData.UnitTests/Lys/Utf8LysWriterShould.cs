@@ -1,6 +1,7 @@
 using System.Text;
+using Unclassified.ObjectData.Lys;
 
-namespace Unclassified.ObjectData.Lys.UnitTests;
+namespace Unclassified.ObjectData.UnitTests.Lys;
 
 [TestClass]
 public class Utf8LysWriterShould
