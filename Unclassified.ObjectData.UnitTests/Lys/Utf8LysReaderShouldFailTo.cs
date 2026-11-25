@@ -337,32 +337,72 @@ public class Utf8LysReaderShouldFailTo
 	}
 
 	[TestMethod]
-	public void GetStringForInvalidEscapeSequence()
+	public void ReadInvalidEscapeSequence()
 	{
 		string source = ToCrLf("""
-			- "\z"
+			- "a\z"
 			""");
+		AssertLysException(() => RunReader(source), "Invalid backslash escape sequence found.", 1, 5);
+	}
 
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
+	[TestMethod]
+	public void ReadEscapedLineBreak()
+	{
+		string source = ToCrLf("""
+			- "a\
+			  b"
+			""");
+		AssertLysException(() => RunReader(source), "Invalid backslash escape sequence found.", 1, 5);
+	}
 
-		reader.Read();   // StartList
-		reader.Read();   // NumberValue
+	[TestMethod]
+	public void ReadListItemPropertyWithoutValue()
+	{
+		string source = ToCrLf("""
+			- a:
+			- b: 1
+			""");
+		AssertLysException(() => RunReader(source), "Missing value for the first property in a list item.", 2, 1);
+	}
 
-		try
-		{
-			reader.GetString();
-		}
-		catch (FormatException ex)
-		{
-			Assert.AreEqual("Invalid backslash escape sequence found: \\z", ex.Message);
-			return;
-		}
-		catch (Exception ex)
-		{
-			Assert.Fail("Unexpected Exception was thrown. " + ex);
-			return;
-		}
-		Assert.Fail("Expected FormatException was not thrown.");
+	[TestMethod]
+	public void ReadListItemPropertyWithoutValueBeforeOutdent()
+	{
+		string source = ToCrLf("""
+			list:
+			  - a:
+			b: 1
+			""");
+		AssertLysException(() => RunReader(source), "Missing value for the first property in a list item.", 3, 1);
+	}
+
+	[TestMethod]
+	public void ReadListItemPropertyWithoutValueAtEof()
+	{
+		string source = ToCrLf("""
+			- a:
+			""");
+		AssertLysException(() => RunReader(source), "Missing value for the first property in a list item.", 1, 5);
+	}
+
+	[TestMethod]
+	public void ReadListItemPropertyWithAlignedObject()
+	{
+		string source = ToCrLf("""
+			- a:
+			  b: 1
+			""");
+		AssertLysException(() => RunReader(source), "Missing value for the first property in a list item.", 2, 1);
+	}
+
+	[TestMethod]
+	public void ReadListItemPropertyWithLessIndentedObject()
+	{
+		string source = ToCrLf("""
+			- a:
+			 b: 1
+			""");
+		AssertLysException(() => RunReader(source), "Missing value for the first property in a list item.", 2, 1);
 	}
 
 	[TestMethod]

@@ -3,6 +3,9 @@ Lys parser
 
 NOTE: Any read will skip leading space/tab.
 NOTE: Property names can be empty and cannot contain colon/quote/pipe/hash/\r.
+NOTE: Trailing space/tab of a property name (before the colon) is not part of the name.
+NOTE: "First list item property" is the property that started an object after dash+(space/tab), while
+      the object's indentation is still flexible.
 
 if at beginning of line:
 	if read newline:
@@ -27,6 +30,8 @@ if at beginning of line:
 		!error: root level must be an object or a list
 	if indentation is less then previous:
 		if indentation matches any previous level:
+			if value pending after first list item property:
+				!error: missing value for the first property in a list item
 			if value pending after property name:
 				= null value (and remember we had that value)
 			if went back to flexible indentation level:
@@ -45,6 +50,8 @@ if at beginning of line:
 				= start list (remember indentation level for the list from current line)
 			if would read property name followed by colon and space/newline/hash (exclude hash):
 				if value pending after property name:
+					if indentation is not greater than the column of the first list item property:
+						!error: missing value for the first property in a list item
 					= start object (remember indentation level for the object from current line)
 				remember indentation level of the object from current line
 				read property name followed by colon and space/newline/hash (exclude hash)
@@ -64,6 +71,8 @@ if at beginning of line:
 				= start object (remember indentation level for the object from current line)
 		!error: more indentation must be an object with properties or a list
 	if indentation is equal to previous:
+		if value pending after first list item property:
+			!error: missing value for the first property in a list item
 		if value pending after property name:
 			= null value (and remember we had that value)
 		if in object and read dash+(space/tab):
@@ -86,6 +95,8 @@ if in list (after dash+(space/tab)) or after property name (on the same line):
 		!error: unexpected data after raw string start
 	if read quote:
 		skip quoted string
+		if found backslash not followed by backslash/quote/n/r/t:
+			!error: invalid backslash escape sequence found
 		= string value
 	if not after property name:
 		if read dash+(space/tab):
@@ -110,6 +121,7 @@ if in list (after dash+(space/tab)) or after property name (on the same line):
 			= comment
 		!error: unexpected data after property name
 	if would read property name followed by colon and space/newline/hash (exclude hash):
+		remember the column of the property name as the first list item property
 		= start object (remember indentation level for the object as "more than the indentation of the current line" (flexible, will be set with next property in that object))
 	!error: unexpected data in list item
 if in object:

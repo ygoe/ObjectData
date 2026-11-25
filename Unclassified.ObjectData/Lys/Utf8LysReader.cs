@@ -171,6 +171,7 @@ public ref struct Utf8LysReader
 	}
 
 	private const int StackallocByteThreshold = 256;
+	private const string MissingListItemPropertyValueMessage = "Missing value for the first property in a list item.";
 	//private const int MaxNestingLevel = 40;
 
 	private readonly ReadOnlySpan<byte> source;
@@ -188,6 +189,8 @@ public ref struct Utf8LysReader
 	private int levelsTerminated;
 	private int lastReadListDashIndex = -1;
 	private int lastReadPropertyNameIndex = -1;
+	// Column of the first property of an object that started in a list item, as an indentation
+	private int listItemPropertyIndentation;
 	private LysTokenType tokenType;
 
 	public Utf8LysReader(ReadOnlySpan<byte> source, LysReaderOptions options)
@@ -248,6 +251,21 @@ public ref struct Utf8LysReader
 
 	private readonly bool IsAtBeginningOfLine => consumed == lineStartIndex;
 
+	/// <summary>
+	/// Indicates whether the value of the first property of an object that started in a list item
+	/// is still pending.
+	/// </summary>
+	/// <remarks>
+	/// The object's indentation stays flexible until its next property is read, so the flexible
+	/// level identifies the first property.
+	/// </remarks>
+	private readonly bool IsListItemPropertyValuePending =>
+		stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName) &&
+		usedLevels >= 2 &&
+		levels.IsList(usedLevels - 2) &&
+		!levels.IsList(usedLevels - 1) &&
+		levels.IsFlex(usedLevels - 1);
+
 	private readonly int EndOfLastLine =>
 		consumed >= source.Length ?
 			consumed :
@@ -278,6 +296,8 @@ public ref struct Utf8LysReader
 		}
 		if (consumed >= source.Length)
 		{
+			if (IsListItemPropertyValuePending)
+				ThrowError(MissingListItemPropertyValueMessage);
 			if (stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName))
 			{
 				stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -353,6 +373,8 @@ public ref struct Utf8LysReader
 			{
 				if (TryGetLevel(indentation, out int levelIndex))
 				{
+					if (IsListItemPropertyValuePending)
+						ThrowError(MissingListItemPropertyValueMessage);
 					if (stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName))
 					{
 						stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -390,6 +412,9 @@ public ref struct Utf8LysReader
 					{
 						if (stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName))
 						{
+							// A nested object must be indented more than the property it belongs to
+							if (indentation <= listItemPropertyIndentation)
+								ThrowError(MissingListItemPropertyValueMessage);
 							stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
 							stateFlags |= StateFlags.SkipLineStart;
 							lastReadPropertyNameIndex = -1;
@@ -437,6 +462,8 @@ public ref struct Utf8LysReader
 			}
 			if (indentation == previousLineIndentation)
 			{
+				if (IsListItemPropertyValuePending)
+					ThrowError(MissingListItemPropertyValueMessage);
 				if (stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName))
 				{
 					stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -577,6 +604,7 @@ public ref struct Utf8LysReader
 			{
 				lastReadListDashIndex = -1;
 				lastReadPropertyNameIndex = -1;
+				listItemPropertyIndentation = consumed + SkipSpaceTabLength() - lineStartIndex;
 				return StartObject(lineIndentation + 1, flexIndentation: true);
 			}
 			ThrowError("Unexpected data in list item.");
@@ -644,9 +672,19 @@ public ref struct Utf8LysReader
 	}
 
 	[DoesNotReturn]
-	private void ThrowError(string message)
+	private readonly void ThrowError(string message)
 	{
-		throw new LysException(message, lineNumber + 1, consumed - lineStartIndex + 1);
+		ThrowError(message, consumed);
+	}
+
+	/// <summary>
+	/// Throws a <see cref="LysException"/> at the position of <paramref name="index"/>, which must be
+	/// in the current line.
+	/// </summary>
+	[DoesNotReturn]
+	private readonly void ThrowError(string message, int index)
+	{
+		throw new LysException(message, lineNumber + 1, index - lineStartIndex + 1);
 	}
 
 	private readonly bool TryGetLevel(int indentation, out int levelIndex)
@@ -835,6 +873,10 @@ public ref struct Utf8LysReader
 		nameEnd = consumed + skipLength + index;
 		if (index == -1 || source[consumed + skipLength + index] != ':')
 			return false;
+		while (nameEnd > consumed + skipLength && (source[nameEnd - 1] == ' ' || source[nameEnd - 1] == '\t'))
+		{
+			nameEnd--;
+		}
 
 		// Read next character after ':'
 		if (skipLength + index + 1 >= source.Length)
@@ -1227,6 +1269,8 @@ public ref struct Utf8LysReader
 					eosIndex += 2;
 					if (eosIndex >= localBuffer.Length)
 						ThrowError("Incomplete backslash escape sequence found.");
+					if (!IsEscapedChar(localBuffer[eosIndex - 1]))
+						ThrowError("Invalid backslash escape sequence found.", consumed + toConsume + eosIndex - 2);
 					toConsume += eosIndex;
 					localBuffer = localBuffer[eosIndex..];
 				}
@@ -1247,6 +1291,14 @@ public ref struct Utf8LysReader
 				ThrowError("Unterminated quoted string.");
 			}
 		}
+
+		// Must match the escape sequences in Unescape
+		static bool IsEscapedChar(byte b) =>
+			b == '\\' ||
+			b == '"' ||
+			b == 'n' ||
+			b == 'r' ||
+			b == 't';
 	}
 
 	private readonly bool ReadChar(int offset, char ch)
@@ -1349,7 +1401,7 @@ public ref struct Utf8LysReader
 					(byte)'n' => (byte)'\n',
 					(byte)'r' => (byte)'\r',
 					(byte)'t' => (byte)'\t',
-					_ => throw new FormatException("Invalid backslash escape sequence found: \\" + (char)source[backslashIndex + 1]),
+					_ => throw new UnreachableException("Invalid backslash escape sequence."),   // Already raised while parsing
 				};
 				read++;
 			}

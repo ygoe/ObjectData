@@ -79,6 +79,34 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadPropertyNameWithTrailingSpace()
+	{
+		string source = ToCrLf("""
+			a b 	: 1
+			list :
+			  - id : 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(1, 1, LysTokenType.PropertyName, "a b"),
+			(2, 1, LysTokenType.NumberValue, "1"),
+			(3, 1, LysTokenType.PropertyName, "list"),
+			(3, 2, LysTokenType.StartList, null),
+			(3, 3, LysTokenType.StartObject, null),
+			(3, 3, LysTokenType.PropertyName, "id"),
+			(3, 3, LysTokenType.NumberValue, "2"),
+			(3, 2, LysTokenType.EndObjectOrList, null),
+			(3, 1, LysTokenType.EndObjectOrList, null),
+			(3, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
 	public void ReadQuotedString()
 	{
 		string source = ToCrLf("""
@@ -1045,6 +1073,30 @@ public class Utf8LysReaderShould
 			(5, 2, LysTokenType.StringValue, "extended"),
 			(5, 1, LysTokenType.EndObjectOrList, null),
 			(5, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
+	public void ReadObjectInListWithExplicitNull()
+	{
+		string source = ToCrLf("""
+			- a: null
+			  b: 1
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartList, null),
+			(1, 2, LysTokenType.StartObject, null),
+			(1, 2, LysTokenType.PropertyName, "a"),
+			(1, 2, LysTokenType.NullValue, null),
+			(2, 2, LysTokenType.PropertyName, "b"),
+			(2, 2, LysTokenType.NumberValue, "1"),
+			(2, 1, LysTokenType.EndObjectOrList, null),
+			(2, 0, LysTokenType.EndObjectOrList, null),
 		];
 
 		var tokens = RunReader(source);

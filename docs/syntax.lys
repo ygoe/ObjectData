@@ -92,14 +92,16 @@ items:
     names:
       - "Alice"
       - "Bob"
-  # If a list item contains a property name but no value, the next line is a sub-object if indented more than the list item (even if the property names are aligned).
+  # If a list item starts with a property name but no value, the next line must start a sub-object or list for it.
+  # A sub-object must be indented more than that property name.
   - details:
       a: 1
       b: 2
     extraDetails: "some more"
-  - detailsNotRecommended:
-    subobjectA: 1
-    subobjectB: 2
+  # It would be an error to omit the value of the first property in a list item, so null must be written as "null" here.
+  # A next line with the same indentation as the property name is an error as well, not a sub-object.
+  - details: null
+    extraDetails: "some more"
   # If the next line starts with a list itself, the first property's value will be that list.
   # The first line that is indented more than the parent list item and that is not a list item anymore is considered another object property.
   # The sub-list must be indented more than the object properties, if there are any after the list property.
