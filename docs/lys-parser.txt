@@ -20,7 +20,7 @@ if at beginning of line:
 	if read hash:
 		skip to next line
 		= comment
-	remember current line indentation (if not done yet for this line number; also keep previous)
+	remember current line indentation (if not done yet for this line number; also keep previous, which is from the last line that was not empty or a comment)
 	if first processed line (ignoring comments):
 		if read dash+(space/tab):
 			= start list (remember indentation level for the list from current line)

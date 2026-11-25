@@ -926,6 +926,92 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadSubObjectEndAfterEmptyLine()
+	{
+		string source = ToCrLf("""
+			a:
+			  b: 1
+
+			c: 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(2, 1, LysTokenType.PropertyName, "a"),
+			(2, 2, LysTokenType.StartObject, null),
+			(2, 2, LysTokenType.PropertyName, "b"),
+			(3, 2, LysTokenType.NumberValue, "1"),
+			(4, 1, LysTokenType.EndObjectOrList, null),
+			(4, 1, LysTokenType.PropertyName, "c"),
+			(4, 1, LysTokenType.NumberValue, "2"),
+			(4, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
+	public void ReadSubObjectEndAfterComment()
+	{
+		string source = ToCrLf("""
+			a:
+			  b: 1
+			# x
+			c: 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(2, 1, LysTokenType.PropertyName, "a"),
+			(2, 2, LysTokenType.StartObject, null),
+			(2, 2, LysTokenType.PropertyName, "b"),
+			(3, 2, LysTokenType.NumberValue, "1"),
+			(4, 2, LysTokenType.Comment, " x"),
+			(4, 1, LysTokenType.EndObjectOrList, null),
+			(4, 1, LysTokenType.PropertyName, "c"),
+			(4, 1, LysTokenType.NumberValue, "2"),
+			(4, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
+	public void ReadNullImplicitAfterSubObjectBeforeSkippedComment()
+	{
+		string source = ToCrLf("""
+			a:
+			  b: 1
+			c:
+
+			# x
+			d: 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(2, 1, LysTokenType.PropertyName, "a"),
+			(2, 2, LysTokenType.StartObject, null),
+			(2, 2, LysTokenType.PropertyName, "b"),
+			(3, 2, LysTokenType.NumberValue, "1"),
+			(3, 1, LysTokenType.EndObjectOrList, null),
+			(4, 1, LysTokenType.PropertyName, "c"),
+			(6, 1, LysTokenType.NullValue, null),
+			(6, 1, LysTokenType.PropertyName, "d"),
+			(6, 1, LysTokenType.NumberValue, "2"),
+			(6, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source, skipComments: true);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
 	public void ReadList()
 	{
 		string source = ToCrLf("""

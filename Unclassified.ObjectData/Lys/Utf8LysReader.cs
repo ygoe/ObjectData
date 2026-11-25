@@ -628,7 +628,9 @@ public ref struct Utf8LysReader
 	{
 		lineStartIndex = consumed;
 		lineNumber++;
-		backupLineIndentation = lineIndentation;
+		// Empty and comment lines have no indentation and must not replace that of the last relevant line
+		if (lineIndentation != -1)
+			backupLineIndentation = lineIndentation;
 		lineIndentation = -1;
 		stateFlags &= ~StateFlags.AfterValueOnLine;
 	}
