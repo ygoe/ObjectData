@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -30,6 +31,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 					namedClassSymbol.BaseType != null &&
 					namedClassSymbol.BaseType.HasAttribute("Unclassified.ObjectData.Attributes.GenerateLysSerializationAttribute");
 				var derivedTypes = ((ITypeSymbol)classSymbol).GetDerivedTypesWithTypeNameAsStrings();
+				EquatableList<string> errors = [];
 
 				return new ClassModel(
 					Namespace: classSymbol.ContainingNamespace.ToDisplayString(),
@@ -37,9 +39,10 @@ public class LysSerializationGenerator : IIncrementalGenerator
 					IsAbstract: classSymbol.IsAbstract,
 					BaseTypeIsGenerated: baseTypeIsGenerated,
 					DerivedClasses: [.. derivedTypes],
-					Properties: GetProperties(classSymbol),
+					Properties: GetProperties(classSymbol, errors),
 					SerializationFormats: [.. ((ITypeSymbol)classSymbol).GetSerializationFormats()],
-					ReferenceFields: GetReferenceFields(classSymbol as INamedTypeSymbol));
+					ReferenceFields: GetReferenceFields(classSymbol as INamedTypeSymbol, errors),
+					Errors: errors);
 			}
 		);
 
@@ -49,11 +52,11 @@ public class LysSerializationGenerator : IIncrementalGenerator
 	private static void ExtendClass(SourceProductionContext context, ClassModel classModel)
 	{
 		//Debug.WriteLine($"ExtendClass (Lys): {classModel.Namespace}, {classModel.Name}");
-		string errors = "";
+		List<string> errors = [.. classModel.Errors];
 		if ((classModel.DerivedClasses.Count > 0 || classModel.Properties.Any(p => p.Name == "$type")) &&
 			classModel.Properties.Any(p => p.Name == "Type"))
 		{
-			errors = $"#error The {classModel.Name} class cannot have a Type property because that name is reserved as type discriminator for derived classes.";
+			errors.Add($"The {classModel.Name} class cannot have a Type property because that name is reserved as type discriminator for derived classes.");
 		}
 
 		string resolvableInterface = "";
@@ -372,9 +375,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 		else
 		{
 			createInstance.Append("default!");
-			if (errors != "")
-				errors += "\n";
-			errors = $"#error The {classModel.Name} class is abstract and no derived classes have been found.";
+			errors.Add($"The {classModel.Name} class is abstract and no derived classes have been found.");
 		}
 
 		string serializationInternalClass = "";
@@ -401,7 +402,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 
 		var sourceText = SourceText.From($$"""
 			#nullable enable
-			{{errors}}
+			{{FormatErrors(errors)}}
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Lys;
 			namespace {{classModel.Namespace}};
@@ -445,7 +446,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 		context.AddSource($"{Hash(classModel.Namespace, 4)}.{classModel.Name}.Lys.g.cs", sourceText);
 	}
 
-	private static EquatableList<PropertyModel> GetProperties(ISymbol classSymbol)
+	private static EquatableList<PropertyModel> GetProperties(ISymbol classSymbol, List<string> errors)
 	{
 		EquatableList<PropertyModel> properties = [];
 
@@ -490,8 +491,12 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				bool isILysSerializableObject = false;
 				if (serializeId)
 				{
-					var foreignKeyProperty = ((INamedTypeSymbol)propertyType).GetKeyProperty() ??
-						throw new Exception($"The type {propertyType.Name} does not have a property with the Key attribute, so SerializeId cannot be used.");
+					var foreignKeyProperty = ((INamedTypeSymbol)propertyType).GetKeyProperty();
+					if (foreignKeyProperty == null)
+					{
+						errors.Add($"The type {propertyType.Name} does not have a property with the Key attribute, so SerializeId cannot be used.");
+						continue;
+					}
 					serializeType = foreignKeyProperty.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) ?? "";
 					foreignKey = foreignKeyProperty.Name;
 				}

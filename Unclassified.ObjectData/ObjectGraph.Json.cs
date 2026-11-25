@@ -115,10 +115,10 @@ public abstract partial class ObjectGraph
 	private void ReadCollection(ref Utf8JsonReader reader, string name)
 	{
 		if (readCollectionName != null && name != readCollectionName)
-			throw new Exception($"Invalid collection name \"{name}\" in file {readFileName}.");
+			throw new JsonException($"Invalid collection name \"{name}\" in file {readFileName}.", null, 0, reader.BytesConsumed);
 
 		var collection = objectCollections.Values.FirstOrDefault(c => c.Name == name)
-			?? throw new Exception($"Unknown collection name \"{name}\".");
+			?? throw new JsonException($"Unknown collection name \"{name}\".", null, 0, reader.BytesConsumed);
 
 		if (!reader.Read())
 			// Not reachable if the JsonReader is working correctly

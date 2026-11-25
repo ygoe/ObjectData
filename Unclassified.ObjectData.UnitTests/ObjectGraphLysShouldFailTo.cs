@@ -93,7 +93,10 @@ public class ObjectGraphLysShouldFailTo
 			""";
 
 		var objectGraph = new MyObjectGraph();
-		Assert.ThrowsException<Exception>(() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)));
+		AssertLysException(
+			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
+			"Unknown collection name \"something\".",
+			4, 1);
 	}
 
 	[TestMethod]
@@ -107,7 +110,10 @@ public class ObjectGraphLysShouldFailTo
 			""");
 
 		var objectGraph = new MyObjectGraph();
-		Assert.ThrowsException<Exception>(() => objectGraph.ReadFromLysFiles(tempDir.FullName));
+		AssertLysException(
+			() => objectGraph.ReadFromLysFiles(tempDir.FullName),
+			"Invalid collection name \"students\" in file ",
+			2, 1);
 	}
 
 	private static void AssertLysException(Action action, string message, int lineNumber, int bytePositionInLine)

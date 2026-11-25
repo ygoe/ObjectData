@@ -106,7 +106,9 @@ public class ObjectGraphJsonShouldFailTo
 			""";
 
 		var objectGraph = new MyObjectGraph();
-		Assert.ThrowsException<Exception>(() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)));
+		AssertJsonException(
+			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
+			"Unknown collection name \"something\".");
 	}
 
 	[TestMethod]
@@ -123,7 +125,9 @@ public class ObjectGraphJsonShouldFailTo
 			""");
 
 		var objectGraph = new MyObjectGraph();
-		Assert.ThrowsException<Exception>(() => objectGraph.ReadFromJsonFiles(tempDir.FullName));
+		AssertJsonException(
+			() => objectGraph.ReadFromJsonFiles(tempDir.FullName),
+			"Invalid collection name \"students\" in file ");
 	}
 
 	private static void AssertJsonException(Action action, string message)

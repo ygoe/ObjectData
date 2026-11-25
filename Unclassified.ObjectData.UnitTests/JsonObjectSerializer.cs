@@ -61,7 +61,7 @@ internal static class JsonObjectSerializer
 				writer.WriteNullValue();
 				break;
 			default:
-				throw new Exception($"Unhandled JsonValueKind {value.GetValueKind()} cannot be serialized.");
+				throw new NotSupportedException($"Unhandled JsonValueKind {value.GetValueKind()} cannot be serialized.");
 		}
 	}
 
@@ -147,7 +147,7 @@ internal static class JsonObjectSerializer
 		{
 			return reader.GetString();
 		}
-		throw new Exception($"Unhandled LysToken {reader.TokenType} cannot be deserialized to JsonNode.");
+		throw new NotSupportedException($"Unhandled LysToken {reader.TokenType} cannot be deserialized to JsonNode.");
 	}
 
 	public static void SerializeObject(this JsonObject json, Utf8JsonWriter writer)
@@ -235,6 +235,6 @@ internal static class JsonObjectSerializer
 		{
 			return reader.GetString();
 		}
-		throw new Exception($"Unhandled JsonToken {reader.TokenType} cannot be deserialized to JsonNode.");
+		throw new NotSupportedException($"Unhandled JsonToken {reader.TokenType} cannot be deserialized to JsonNode.");
 	}
 }

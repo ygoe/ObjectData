@@ -113,10 +113,10 @@ public abstract partial class ObjectGraph
 	private void ReadCollection(ref Utf8LysReader reader, string name)
 	{
 		if (readCollectionName != null && name != readCollectionName)
-			throw new Exception($"Invalid collection name \"{name}\" in file {readFileName}.");
+			throw new LysException($"Invalid collection name \"{name}\" in file {readFileName}.", reader.LineNumber, reader.BytePositionInLine);
 
 		var collection = objectCollections.Values.FirstOrDefault(c => c.Name == name)
-			?? throw new Exception($"Unknown collection name \"{name}\".");
+			?? throw new LysException($"Unknown collection name \"{name}\".", reader.LineNumber, reader.BytePositionInLine);
 
 		if (!reader.Read())
 			// Not reachable if the LysReader is working correctly

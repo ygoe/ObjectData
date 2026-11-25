@@ -7,4 +7,5 @@ internal record ObjectGraphModel(
 	string Name,
 	bool HasParameterlessConstructor,
 	bool HasInitializeMethod,
-	EquatableList<ObjectCollectionModel> Properties);
+	EquatableList<ObjectCollectionModel> Properties,
+	EquatableList<string> Errors);

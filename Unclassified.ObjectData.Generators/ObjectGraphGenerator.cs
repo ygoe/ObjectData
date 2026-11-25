@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -30,13 +31,15 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 				bool hasInitializeMethod = ((INamedTypeSymbol)classSymbol).GetMembers("Initialize")
 					.OfType<IMethodSymbol>()
 					.Any(m => m.Parameters.Length == 0);
+				EquatableList<string> errors = [];
 
 				return new ObjectGraphModel(
 					Namespace: classSymbol.ContainingNamespace.ToDisplayString(),
 					Name: classSymbol.Name,
 					HasParameterlessConstructor: hasParameterlessConstructor,
 					HasInitializeMethod: hasInitializeMethod,
-					Properties: GetProperties(classSymbol));
+					Properties: GetProperties(classSymbol, errors),
+					Errors: errors);
 			}
 		);
 
@@ -71,11 +74,10 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 			collectionsCode.AppendIndented(4, $@".ToDictionary(kvp => kvp.Key, kvp => ObjectCollections[kvp.Value].Name));");
 		}
 
+		List<string> errors = [.. objectGraphModel.Errors];
 		if (objectGraphModel.HasParameterlessConstructor)
 		{
-			if (collectionsCode.Length > 0)
-				collectionsCode.AppendLine();
-			collectionsCode.Append($"#error The class {objectGraphModel.Name} cannot have a parameterless constructor as it will be generated. Define a separate Initialize() method instead, it will be called from the generated constructor.");
+			errors.Add($"The class {objectGraphModel.Name} cannot have a parameterless constructor as it will be generated. Define a separate Initialize() method instead, it will be called from the generated constructor.");
 		}
 		if (objectGraphModel.HasInitializeMethod)
 		{
@@ -89,6 +91,7 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 
 		var sourceText = SourceText.From($$"""
 			#nullable enable
+			{{FormatErrors(errors)}}
 			using System.Collections.Generic;
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Lys;
@@ -107,7 +110,9 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 		context.AddSource($"{objectGraphModel.Namespace}.{objectGraphModel.Name}.g.cs", sourceText);
 	}
 
-	private static EquatableList<ObjectCollectionModel> GetProperties(ISymbol classSymbol)
+	private static EquatableList<ObjectCollectionModel> GetProperties(
+		ISymbol classSymbol,
+		List<string> errors)
 	{
 		EquatableList<ObjectCollectionModel> properties = [];
 
@@ -129,8 +134,12 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 
 					var collectionType = (INamedTypeSymbol)namedType.TypeArguments[0];
 
-					var keyProperty = collectionType.GetKeyProperty() ??
-						throw new Exception($"The type {collectionType.Name} does not have a property with the Key attribute.");
+					var keyProperty = collectionType.GetKeyProperty();
+					if (keyProperty == null)
+					{
+						errors.Add($"The type {collectionType.Name} does not have a property with the Key attribute.");
+						continue;
+					}
 					properties.Add(new(
 						Name: classProperty.Name,
 						Type: collectionType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),

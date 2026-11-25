@@ -11,4 +11,5 @@ internal record ClassModel(
 	EquatableList<(string ClassName, string TypeName)> DerivedClasses,
 	EquatableList<PropertyModel> Properties,
 	EquatableList<string> SerializationFormats,
-	Dictionary<string, string> ReferenceFields);
+	Dictionary<string, string> ReferenceFields,
+	EquatableList<string> Errors);

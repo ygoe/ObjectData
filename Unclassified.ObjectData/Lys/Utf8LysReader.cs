@@ -401,7 +401,7 @@ public ref struct Utf8LysReader
 							stateFlags |= StateFlags.ValuePendingAfterPropertyName;
 							return SetToken(LysTokenType.PropertyName, nameEnd, false);
 						}
-						throw new Exception("Invalid state reached.");
+						throw new UnreachableException();
 					}
 				}
 				else

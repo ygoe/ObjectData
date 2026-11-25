@@ -49,7 +49,22 @@ internal static class StaticHelpers
 		return b64.Substring(0, length);
 	}
 
-	public static Dictionary<string, string> GetReferenceFields(INamedTypeSymbol? namedTypeSymbol)
+	/// <summary>
+	/// Formats error messages as <c>#error</c> directives, one per line, for the generated code.
+	/// </summary>
+	public static string FormatErrors(IEnumerable<string> errors) =>
+		string.Join("\n", errors.Select(e => "#error " + e));
+
+	/// <summary>
+	/// Collects the camelCase names and types of the <c>[SerializeId]</c> properties of a type and
+	/// its derived types with a type name.
+	/// </summary>
+	/// <param name="namedTypeSymbol">The type to collect the reference fields from.</param>
+	/// <param name="errors">The list that receives the messages of errors found in the user code.</param>
+	/// <returns>The reference fields, mapped from the property name to the target type.</returns>
+	public static Dictionary<string, string> GetReferenceFields(
+		INamedTypeSymbol? namedTypeSymbol,
+		List<string> errors)
 	{
 		if (namedTypeSymbol == null)
 			return [];
@@ -64,7 +79,10 @@ internal static class StaticHelpers
 					string propertyName = PascalToCamelCase(classProperty.Name);
 					string propertyType = classProperty.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 					if (dict.TryGetValue(propertyName, out string setType) && propertyType != setType)
-						throw new Exception($"The type {namedTypeSymbol.ToDisplayString()} or one of its derived classes with a type name define the same property twice with a different target type.");
+					{
+						errors.Add($"The type {namedTypeSymbol.ToDisplayString()} or one of its derived classes with a type name define the same property twice with a different target type.");
+						continue;
+					}
 					dict[propertyName] = propertyType;
 				}
 				// TODO: Recurse into subobjects and collections, see JavaScript ObjectGraph collectionReferenceFields field for key strings to use
