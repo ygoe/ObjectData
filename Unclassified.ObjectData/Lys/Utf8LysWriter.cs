@@ -138,6 +138,9 @@ public class Utf8LysWriter
 	{
 		if (propertyName.IndexOfAny([':', '"', '|', '#', '\r', '\n']) != -1)
 			throw new ArgumentException("Invalid characters in property names.");
+		// Utf8LysReader skips and trims these, so the name would not be read back unchanged
+		if (propertyName.Trim(' ', '\t').Length != propertyName.Length)
+			throw new ArgumentException("Property names cannot start or end with a space or tab.", nameof(propertyName));
 		if (!IsInObject)
 			throw new InvalidOperationException("No object started.");
 		if (state == State.AfterPropertyName)

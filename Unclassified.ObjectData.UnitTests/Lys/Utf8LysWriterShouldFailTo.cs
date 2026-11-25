@@ -106,6 +106,26 @@ public class Utf8LysWriterShouldFailTo
 	}
 
 	[TestMethod]
+	public void WritePropertyNameWithLeadingSpace()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		writer.StartObject();
+		Assert.ThrowsException<ArgumentException>(() => writer.WritePropertyName(" a"));
+	}
+
+	[TestMethod]
+	public void WritePropertyNameWithTrailingTab()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		writer.StartObject();
+		Assert.ThrowsException<ArgumentException>(() => writer.WritePropertyName("a\t"));
+	}
+
+	[TestMethod]
 	public void WritePropertyNameTwice()
 	{
 		var stream = new MemoryStream();
