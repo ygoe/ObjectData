@@ -140,7 +140,7 @@ public ref struct Utf8LysReader
 		{
 			ArgumentOutOfRangeException.ThrowIfLessThan(indentation, 0);
 			ArgumentOutOfRangeException.ThrowIfGreaterThan(indentation, 0b00111111);
-			this[level] = (byte)(indentation | indentation & (ListBitMask | FlexBitMask));
+			this[level] = (byte)(indentation | this[level] & (ListBitMask | FlexBitMask));
 		}
 
 		public readonly bool IsList(int level) => (this[level] & ListBitMask) != 0;
