@@ -141,18 +141,18 @@ example:# Valid comment, object starts below
 
 
 syntaxTokenTypes:
-  - none
-  - comment
-  - startObject
-  - startList
-  - endObjectOrList
-  - propertyName
-  - stringValue
-  - rawStringValue
-  - numberValue
-  - booleanValue
-  - dateTimeValue
-  - dateTimeOffsetValue
-  - dateValue
-  - timeValue
-  - nullValue
+  - "none"
+  - "comment"
+  - "startObject"
+  - "startList"
+  - "endObjectOrList"
+  - "propertyName"
+  - "stringValue"
+  - "rawStringValue"
+  - "numberValue"
+  - "booleanValue"
+  - "dateTimeValue"
+  - "dateTimeOffsetValue"
+  - "dateValue"
+  - "timeValue"
+  - "nullValue"
