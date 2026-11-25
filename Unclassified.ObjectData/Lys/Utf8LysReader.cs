@@ -534,7 +534,7 @@ public ref struct Utf8LysReader
 			if (consumed == lastReadListDashIndex)
 			{
 				if (ReadDashSpace())
-					return StartList(consumed - 2);
+					return StartList(consumed - 2 - lineStartIndex);
 			}
 			int valueEnd;
 			if (CanReadDashOrDigit())

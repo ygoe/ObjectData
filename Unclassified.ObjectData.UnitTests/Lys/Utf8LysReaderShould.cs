@@ -1131,6 +1131,34 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadListInListInObject()
+	{
+		string source = ToCrLf("""
+			list:
+			  - - 1
+			    - 2
+			  - 3
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(2, 1, LysTokenType.PropertyName, "list"),
+			(2, 2, LysTokenType.StartList, null),
+			(2, 3, LysTokenType.StartList, null),
+			(3, 3, LysTokenType.NumberValue, "1"),
+			(4, 3, LysTokenType.NumberValue, "2"),
+			(4, 2, LysTokenType.EndObjectOrList, null),
+			(4, 2, LysTokenType.NumberValue, "3"),
+			(4, 1, LysTokenType.EndObjectOrList, null),
+			(4, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
 	public void ReadObjectInList()
 	{
 		string source = ToCrLf("""
