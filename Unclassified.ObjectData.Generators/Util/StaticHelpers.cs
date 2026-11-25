@@ -61,8 +61,8 @@ internal static class StaticHelpers
 	/// </summary>
 	/// <param name="namedTypeSymbol">The type to collect the reference fields from.</param>
 	/// <param name="errors">The list that receives the messages of errors found in the user code.</param>
-	/// <returns>The reference fields, mapped from the property name to the target type.</returns>
-	public static Dictionary<string, string> GetReferenceFields(
+	/// <returns>The reference fields with their camelCase name and target type.</returns>
+	public static EquatableList<(string Name, string Type)> GetReferenceFields(
 		INamedTypeSymbol? namedTypeSymbol,
 		List<string> errors)
 	{
@@ -88,6 +88,6 @@ internal static class StaticHelpers
 				// TODO: Recurse into subobjects and collections, see JavaScript ObjectGraph collectionReferenceFields field for key strings to use
 			}
 		}
-		return dict;
+		return [.. dict.Select(kvp => (Name: kvp.Key, Type: kvp.Value))];
 	}
 }

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Unclassified.ObjectData.Generators.Util;
 
 namespace Unclassified.ObjectData.Generators.Models;
@@ -11,5 +10,5 @@ internal record ClassModel(
 	EquatableList<(string ClassName, string TypeName)> DerivedClasses,
 	EquatableList<PropertyModel> Properties,
 	EquatableList<string> SerializationFormats,
-	Dictionary<string, string> ReferenceFields,
+	EquatableList<(string Name, string Type)> ReferenceFields,
 	EquatableList<string> Errors);

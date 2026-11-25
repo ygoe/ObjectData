@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Unclassified.ObjectData.Generators.Util;
 
@@ -34,7 +33,13 @@ internal class EquatableList<T> : List<T>, IEquatable<EquatableList<T>>
 
 	public override int GetHashCode()
 	{
-		return this.Select(item => item?.GetHashCode() ?? 0).Aggregate((x, y) => x ^ y);
+		// Order-sensitive, like Equals
+		int hash = 17;
+		foreach (T item in this)
+		{
+			hash = unchecked(hash * 31 + (item?.GetHashCode() ?? 0));
+		}
+		return hash;
 	}
 
 	public static bool operator ==(EquatableList<T> list1, EquatableList<T> list2)

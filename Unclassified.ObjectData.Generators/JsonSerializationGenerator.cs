@@ -400,9 +400,9 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 						CreateInstance = typeName => {{createInstance}},
 						KeyField = {{keyFieldCode}},
 						ReferenceFields =
-						{{{string.Join("", classModel.ReferenceFields.Select(kvp => $$"""
+						{{{string.Join("", classModel.ReferenceFields.Select(field => $$"""
 
-										{ "{{kvp.Key}}", typeof({{kvp.Value}}) },
+										{ "{{field.Name}}", typeof({{field.Type}}) },
 							"""))}}
 						}
 					};
