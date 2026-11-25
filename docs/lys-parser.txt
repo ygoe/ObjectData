@@ -1,0 +1,119 @@
+Lys parser
+==========
+
+NOTE: Any read will skip leading space/tab.
+NOTE: Property names can be empty and cannot contain colon/quote/pipe/hash/\r.
+
+if at beginning of line:
+	if read newline:
+		→ restart
+	count all leading space/tab characters (don't differentiate) as indentation
+	if in raw string:
+		if indentation is equal to or less than last remembered indentation:
+			= end raw string
+		else:
+			skip to next line
+			→ restart
+	if read hash:
+		skip to next line
+		= comment
+	remember current line indentation (if not done yet for this line number; also keep previous)
+	if first processed line (ignoring comments):
+		if read dash+(space/tab):
+			= start list (remember indentation level for the list from current line)
+		if would read property name followed by colon and space/newline/hash (exclude hash):
+			remember for next call not to start with beginning of line again
+			= start object (remember indentation level for the object from current line)
+		!error: root level must be an object or a list
+	if indentation is less then previous:
+		if indentation matches any previous level:
+			if value pending after property name:
+				= null value (and remember we had that value)
+			if went back to flexible indentation level:
+				remember indentation level of the object from current line
+			remember count of levels terminated (decrement and return at beginning of each call)
+			remember for next call not to start with beginning of line again
+			if went back to a list indentation and not read dash+(space/tab):
+				!error: unexpected data instead of another list item
+			= end object/list (possibly repeat for next call, before doing anything else)
+		!error: inconsistent indentation
+	if indentation is greater than previous:
+		if previous line (skipping comments and empty lines) started an object as a list item (after dash+(space/tab)):
+			if read dash+(space/tab):
+				if not value pending after property name:
+					!error: cannot define nested list when a value was already set
+				= start list (remember indentation level for the list from current line)
+			if would read property name followed by colon and space/newline/hash (exclude hash):
+				if value pending after property name:
+					= start object (remember indentation level for the object from current line)
+				remember indentation level of the object from current line
+				read property name followed by colon and space/newline/hash (exclude hash)
+				= property name
+		else:
+			if not value pending after property name:
+				!error: cannot define nested object/list when a value was already set
+			if read dash+(space/tab):
+				if indentation matches current list level:
+					→ continue to read a value in the list (break out of all ifs)
+				if indentation matches any previous level:
+					remember count of levels terminated (decrement and return at beginning of each call)
+					= end object/list (possibly repeat for next call, before doing anything else)
+				= start list (remember indentation level for the list from current line)
+			if would read property name followed by colon and space/newline/hash (exclude hash):
+				remember for next call not to start with beginning of line again
+				= start object (remember indentation level for the object from current line)
+		!error: more indentation must be an object with properties or a list
+	if indentation is equal to previous:
+		if value pending after property name:
+			= null value (and remember we had that value)
+		if in object and read dash+(space/tab):
+			= end object/list
+if after value (on the same line):
+	if read hash:
+		skip to next line
+		= comment
+	if read newline:
+		→ restart
+	!error: unexpected data after value
+if in list (after dash+(space/tab)) or after property name (on the same line):
+	if read pipe:
+		prepare for reading raw string in following lines
+		if read hash:
+			skip to next line
+			= comment
+		if read newline:
+			→ restart
+		!error: unexpected data after raw string start
+	if read quote:
+		skip quoted string
+		= string value
+	if not after property name:
+		if read dash+(space/tab):
+			= start list (remember indentation level for the list as before dash)
+	if would read dash/digit:
+		if read date/time followed by space/tab/newline/hash/eof (exclude hash):
+			= date/time value
+		if read number followed by space/tab/newline/hash/eof (exclude hash):
+			= number value
+		!error: invalid numeric format
+	if read "yes/no" keyword followed by space/tab/newline/hash/eof (exclude hash):
+		= boolean value
+	if read "null" keyword followed by space/tab/newline/hash/eof (exclude hash):
+		= null value
+	if read newline:
+		if in list:
+			!error: missing value in list item
+		→ restart
+	if after property name (on the same line):
+		if read hash:
+			skip to next line
+			= comment
+		!error: unexpected data after property name
+	if would read property name followed by colon and space/newline/hash (exclude hash):
+		= start object (remember indentation level for the object as "more than the indentation of the current line" (flexible, will be set with next property in that object))
+	!error: unexpected data in list item
+if in object:
+	if read property name followed by colon and space/newline/hash (exclude hash):
+		= property name
+	!error: objects must have properties
+!error: reached invalid reader state

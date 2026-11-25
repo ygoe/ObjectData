@@ -1,0 +1,495 @@
+using System.Collections;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using Unclassified.ObjectData.Lys;
+
+namespace Unclassified.ObjectData;
+
+public interface IObjectCollection : IEnumerable
+{
+	public Type ObjectType { get; }
+
+	public string Name { get; }
+
+	public bool HasPartitioning { get; }
+
+	public IList<string> Partitions { get; }
+
+	public bool IsModified { get; set; }
+
+	public HashSet<string> ModifiedPartitions { get; }
+
+	public object? Find(object id);
+
+	public void ReadObject(ref Utf8LysReader reader, string? partition);
+
+	public void WriteObjects(Utf8LysWriter writer, string? partition);
+
+	public void ReadObject(ref Utf8JsonReader reader, string? partition);
+
+	public void WriteObjects(Utf8JsonWriter writer, string? partition);
+}
+
+// Restrict TKey to numbers or strings: https://stackoverflow.com/a/30660880
+public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TKey, TObject>, ICollection<TObject>
+	where TObject : class
+	where TKey : notnull, IComparable, IConvertible, IEquatable<TKey>
+{
+	// TODO: Add synchronisation/locking for access to this dictionary
+	private readonly Dictionary<TKey, TObject> objects = [];
+
+	public event EventHandler<ObjectCollectionChangeEventArgs<TObject>>? CollectionChanged;
+
+	public Type ObjectType => typeof(TObject);
+
+	/// <summary>
+	/// Gets the serialization collection name for this collection.
+	/// This property will be set by generated code.
+	/// </summary>
+	public string Name { get; init; } = typeof(TObject).Name;
+
+	/// <summary>
+	/// Gets a value indicating whether there are derived classes for this collection object type.
+	/// This property will be set by generated code.
+	/// </summary>
+	public bool HasDerivedTypes { get; init; }
+
+	/// <summary>
+	/// Gets a function that creates a new instance of an object in the collection,
+	/// depending on the type discriminator value if there are derived classes.
+	/// This property will be set by generated code.
+	/// </summary>
+	public required Func<string?, TObject> CreateInstance { get; init; }
+
+	/// <summary>
+	/// Gets a function that returns the Id value from an object in the collection.
+	/// This property will be set by generated code.
+	/// </summary>
+	public required Func<TObject, TKey> KeySelector { get; init; }
+
+	public bool HasPartitioning => PartitionSelector != null;
+
+	public IList<string> Partitions =>
+		PartitionSelector != null ?
+			Values
+				.GroupBy(u => PartitionSelector(u))
+				.Select(g => g.Key)
+				.ToList() :
+			[];
+
+	bool IObjectCollection.IsModified { get; set; }
+
+	HashSet<string> IObjectCollection.ModifiedPartitions { get; } = [];
+
+	public Func<TObject, string>? PartitionSelector { get; set; }
+
+	public TKey GetUniqueKey()
+	{
+		switch (Type.GetTypeCode(typeof(TKey)))
+		{
+			case TypeCode.SByte:
+			case TypeCode.Byte:
+			case TypeCode.Int16:
+			case TypeCode.UInt16:
+			case TypeCode.Int32:
+			case TypeCode.UInt32:
+			case TypeCode.Int64:
+				if (Count == 0)
+					return (TKey)Convert.ChangeType(1, typeof(TKey));
+				return (TKey)Convert.ChangeType(Convert.ToInt64(Keys.Max()) + 1, typeof(TKey));
+			case TypeCode.UInt64:
+				if (Count == 0)
+					return (TKey)Convert.ChangeType(1, typeof(TKey));
+				return (TKey)Convert.ChangeType(Convert.ToUInt64(Keys.Max()) + 1, typeof(TKey));
+			case TypeCode.String:
+				return (TKey)(object)Guid.NewGuid().ToString();
+			default:
+				throw new NotSupportedException($"Key type {typeof(TKey).Name} not supported.");
+		}
+	}
+
+	public bool TryAddWithUniqueKey(TObject item)
+	{
+		if (!((IDictionary<TKey, TObject>)this).ContainsKey(KeySelector(item)))
+		{
+			Add(item);
+			return true;
+		}
+		return false;
+	}
+
+	public void AddRange(IEnumerable<TObject> items)
+	{
+		foreach (var item in items)
+		{
+			Add(item);
+		}
+	}
+
+	public object? Find(object id) => Find((TKey)id);
+
+	public TObject? Find(TKey id)
+	{
+		if (objects.TryGetValue(id, out var item))
+		{
+			return item;
+		}
+		return default;
+	}
+
+	/// <summary>
+	/// Sets the entire collection as modified. Already set partition-modified states are cleared
+	/// and all files of the collection will be written again.
+	/// </summary>
+	public void SetModified()
+	{
+		((IObjectCollection)this).IsModified = true;
+		((IObjectCollection)this).ModifiedPartitions.Clear();
+	}
+
+	/// <summary>
+	/// Sets the collection partition as modified.
+	/// </summary>
+	/// <param name="item">The modified item. The partition is determined from the item.</param>
+	/// <remarks>
+	/// When the partition value has changed, this method must be called twice: before and after
+	/// changing the new partition value. This ensures that the item will be removed from the old
+	/// and written to the new partition file.
+	/// </remarks>
+	public void SetModified(TObject item)
+	{
+		if (PartitionSelector != null)
+		{
+			// Only add to the collection if the entire collection hasn't been marked as modified yet.
+			if (!((IObjectCollection)this).IsModified)
+			{
+				((IObjectCollection)this).ModifiedPartitions.Add(PartitionSelector(item));
+			}
+		}
+		else
+		{
+			// Without partitioning, only mark the entire collection as modified
+			((IObjectCollection)this).IsModified = true;
+		}
+	}
+
+	void IObjectCollection.ReadObject(ref Utf8LysReader reader, string? readPartition)
+	{
+		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
+		TObject item;
+		try
+		{
+			item = CreateInstance(typeName);
+		}
+		catch (ArgumentException ex)
+		{
+			throw new LysException(ex.Message, reader.LineNumber, reader.BytePositionInLine, ex);
+		}
+		if (item is not ILysSerializableObject serializableObject)
+			throw new InvalidOperationException("The object type does not implement ILysSerializableObject.");
+		serializableObject.Deserialize(ref reader);
+		AddInternal(item);
+
+		if (PartitionSelector != null &&
+			(readPartition != null && PartitionSelector(item) != readPartition ||
+			readPartition == null))
+		{
+			// We found an object in a file where it doesn't belong. Next time writing the files,
+			// recreate all files to clean that up.
+			SetModified();
+		}
+	}
+
+	void IObjectCollection.WriteObjects(Utf8LysWriter writer, string? partition)
+	{
+		writer.StartList();
+		foreach (TObject item in (IObjectCollection)this)
+		{
+			if (partition == null ||
+				PartitionSelector == null ||
+				PartitionSelector(item) == partition)
+			{
+				writer.StartObject();
+				if (item is not ILysSerializableObject serializableObject)
+					throw new InvalidOperationException("The object type does not implement ILysSerializableObject.");
+				serializableObject.Serialize(writer);
+				writer.EndObjectOrList();
+			}
+		}
+		writer.EndObjectOrList();
+
+		if (partition != null)
+		{
+			((IObjectCollection)this).ModifiedPartitions.Remove(partition);
+		}
+	}
+
+	void IObjectCollection.ReadObject(ref Utf8JsonReader reader, string? readPartition)
+	{
+		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
+		TObject item;
+		try
+		{
+			item = CreateInstance(typeName);
+		}
+		catch (ArgumentException ex)
+		{
+			// No line position available. :-( https://github.com/dotnet/runtime/issues/28482
+			throw new JsonException(ex.Message, null, 0, reader.BytesConsumed, ex);
+		}
+		if (item is not IJsonSerializableObject serializableObject)
+			throw new InvalidOperationException("The object type does not implement IJsonSerializableObject.");
+		serializableObject.Deserialize(ref reader);
+		AddInternal(item);
+
+		if (PartitionSelector != null &&
+			(readPartition != null && PartitionSelector(item) != readPartition ||
+			readPartition == null))
+		{
+			// We found an object in a file where it doesn't belong. Next time writing the files,
+			// recreate all files to clean that up.
+			SetModified();
+		}
+	}
+
+	void IObjectCollection.WriteObjects(Utf8JsonWriter writer, string? partition)
+	{
+		writer.WriteStartArray();
+		foreach (TObject item in (IObjectCollection)this)
+		{
+			if (partition == null ||
+				PartitionSelector == null ||
+				PartitionSelector(item) == partition)
+			{
+				writer.WriteStartObject();
+				if (item is not IJsonSerializableObject serializableObject)
+					throw new InvalidOperationException("The object type does not implement IJsonSerializableObject.");
+				serializableObject.Serialize(writer);
+				writer.WriteEndObject();
+			}
+		}
+		writer.WriteEndArray();
+
+		if (partition != null)
+		{
+			((IObjectCollection)this).ModifiedPartitions.Remove(partition);
+		}
+	}
+
+	#region IDictionary and ICollection members
+
+	[ExcludeFromCodeCoverage]
+	public bool IsReadOnly => false;
+
+	public int Count => objects.Count;
+
+	public void Clear()
+	{
+		objects.Clear();
+		SetModified();
+		CollectionChanged?.Invoke(this, new() { ChangeType = ObjectCollectionChangeType.Reset });
+	}
+
+	IEnumerator IEnumerable.GetEnumerator()
+	{
+		return objects.Values.GetEnumerator();
+	}
+
+	#endregion IDictionary and ICollection members
+
+	#region IDictionary members
+
+	public TObject this[TKey key]
+	{
+		get => objects[key];
+	}
+
+	TObject IDictionary<TKey, TObject>.this[TKey key]
+	{
+		[ExcludeFromCodeCoverage]
+		get => objects[key];
+		set
+		{
+			if (objects.TryGetValue(key, out var oldItem))
+			{
+				// The replaced item may be in a different partition than the new one
+				SetModified(oldItem);
+				CollectionChanged?.Invoke(this, new()
+				{
+					ChangeType = ObjectCollectionChangeType.Removed,
+					Item = oldItem
+				});
+			}
+			objects[key] = value;
+			SetModified(value);
+			CollectionChanged?.Invoke(this, new()
+			{
+				ChangeType = ObjectCollectionChangeType.Added,
+				Item = value
+			});
+		}
+	}
+
+	[ExcludeFromCodeCoverage]
+	public ICollection<TKey> Keys => objects.Keys;
+
+	[ExcludeFromCodeCoverage]
+	public ICollection<TObject> Values => objects.Values;
+
+	public bool Remove(TKey key)
+	{
+		if (objects.TryGetValue(key, out var item))
+		{
+			objects.Remove(key);
+			SetModified(item);
+			CollectionChanged?.Invoke(this, new()
+			{
+				ChangeType = ObjectCollectionChangeType.Removed,
+				Item = item
+			});
+			return true;
+		}
+		return false;
+	}
+
+	[ExcludeFromCodeCoverage]
+	void IDictionary<TKey, TObject>.Add(TKey key, TObject value)
+	{
+		objects.Add(key, value);
+		SetModified(value);
+		CollectionChanged?.Invoke(this, new()
+		{
+			ChangeType = ObjectCollectionChangeType.Added,
+			Item = value
+		});
+	}
+
+	[ExcludeFromCodeCoverage]
+	bool IDictionary<TKey, TObject>.ContainsKey(TKey key)
+	{
+		return objects.ContainsKey(key);
+	}
+
+	[ExcludeFromCodeCoverage]
+	bool IDictionary<TKey, TObject>.TryGetValue(TKey key, [MaybeNullWhen(false)] out TObject value)
+	{
+		return objects.TryGetValue(key, out value);
+	}
+
+	void ICollection<KeyValuePair<TKey, TObject>>.Add(KeyValuePair<TKey, TObject> item)
+	{
+		((ICollection<KeyValuePair<TKey, TObject>>)objects).Add(item);
+		SetModified(item.Value);
+		CollectionChanged?.Invoke(this, new()
+		{
+			ChangeType = ObjectCollectionChangeType.Added,
+			Item = item.Value
+		});
+	}
+
+	[ExcludeFromCodeCoverage]
+	bool ICollection<KeyValuePair<TKey, TObject>>.Contains(KeyValuePair<TKey, TObject> item)
+	{
+		return ((ICollection<KeyValuePair<TKey, TObject>>)objects).Contains(item);
+	}
+
+	[ExcludeFromCodeCoverage]
+	void ICollection<KeyValuePair<TKey, TObject>>.CopyTo(KeyValuePair<TKey, TObject>[] array, int arrayIndex)
+	{
+		((ICollection<KeyValuePair<TKey, TObject>>)objects).CopyTo(array, arrayIndex);
+	}
+
+	[ExcludeFromCodeCoverage]
+	bool ICollection<KeyValuePair<TKey, TObject>>.Remove(KeyValuePair<TKey, TObject> item)
+	{
+		if (((ICollection<KeyValuePair<TKey, TObject>>)objects).Remove(item))
+		{
+			SetModified(item.Value);
+			CollectionChanged?.Invoke(this, new()
+			{
+				ChangeType = ObjectCollectionChangeType.Removed,
+				Item = item.Value
+			});
+			return true;
+		}
+		return false;
+	}
+
+	[ExcludeFromCodeCoverage]
+	IEnumerator<KeyValuePair<TKey, TObject>> IEnumerable<KeyValuePair<TKey, TObject>>.GetEnumerator()
+	{
+		return ((IEnumerable<KeyValuePair<TKey, TObject>>)objects).GetEnumerator();
+	}
+
+	#endregion IDictionary members
+
+	#region ICollection members
+
+	public void Add(TObject item)
+	{
+		AddInternal(item);
+		SetModified(item);
+		CollectionChanged?.Invoke(this, new()
+		{
+			ChangeType = ObjectCollectionChangeType.Added,
+			Item = item
+		});
+	}
+
+	// Called during initial read
+	private void AddInternal(TObject item)
+	{
+		TKey key = KeySelector(item);
+		objects.Add(key, item);
+	}
+
+	public bool Contains(TObject item)
+	{
+		return objects.ContainsValue(item);
+	}
+
+	[ExcludeFromCodeCoverage]
+	public void CopyTo(TObject[] array, int arrayIndex)
+	{
+		objects.Values.CopyTo(array, arrayIndex);
+	}
+
+	public bool Remove(TObject item)
+	{
+		TKey key = KeySelector(item);
+		if (objects.Remove(key))
+		{
+			SetModified(item);
+			CollectionChanged?.Invoke(this, new()
+			{
+				ChangeType = ObjectCollectionChangeType.Removed,
+				Item = item
+			});
+			return true;
+		}
+		return false;
+	}
+
+	[ExcludeFromCodeCoverage]
+	IEnumerator<TObject> IEnumerable<TObject>.GetEnumerator()
+	{
+		return ((IEnumerable<TObject>)objects.Values).GetEnumerator();
+	}
+
+	#endregion ICollection members
+}
+
+public class ObjectCollectionChangeEventArgs<TObject> : EventArgs
+{
+	public TObject? Item { get; init; }
+
+	public ObjectCollectionChangeType ChangeType { get; init; }
+}
+
+public enum ObjectCollectionChangeType
+{
+	None,
+	Added,
+	Removed,
+	Reset
+}

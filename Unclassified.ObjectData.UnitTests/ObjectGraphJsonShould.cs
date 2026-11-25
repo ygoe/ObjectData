@@ -1,0 +1,419 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Unclassified.ObjectData.UnitTests.Util;
+
+namespace Unclassified.ObjectData.UnitTests;
+
+[TestClass]
+public class ObjectGraphJsonShould
+{
+	[TestMethod]
+	public void ReadNullTypeName()
+	{
+		string source = """
+			{
+			  "students": [{
+			    "id": 1,
+			    "type": null
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.AreEqual(1, objectGraph.Students.Count);
+		Assert.IsInstanceOfType<Student>(objectGraph.Students[1]);
+	}
+
+	[TestMethod]
+	public void SkipSubobjectBeforeTypeName()
+	{
+		string source = """
+			{
+			  "students": [{
+			    "id": 1,
+			    "unused": {
+			      "a": 1
+				},
+			    "type": "withBirthDate"
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.AreEqual(1, objectGraph.Students.Count);
+		Assert.IsInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
+	}
+
+	[TestMethod]
+	public void ReadEmptySource()
+	{
+		var objectGraph2 = new MyObjectGraph();
+		objectGraph2.ReadJson(Encoding.UTF8.GetBytes("{}"));
+
+		Assert.AreEqual(0, objectGraph2.Universities.Count);
+		Assert.AreEqual(0, objectGraph2.Students.Count);
+	}
+
+	[TestMethod]
+	public void ReadEmptyCollection()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1"
+		});
+
+		var stream = new MemoryStream();
+		objectGraph.WriteJson(stream);
+
+		var objectGraph2 = new MyObjectGraph();
+		objectGraph2.ReadJson(stream.ToArray());
+
+		Assert.AreEqual(1, objectGraph2.Universities.Count);
+		Assert.AreEqual("Uni 1", objectGraph2.Universities[1].Name);
+
+		Assert.AreEqual(0, objectGraph2.Students.Count);
+	}
+
+	[TestMethod]
+	public void ReadFromFiles()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.json"), """
+			{
+			  "universities": [{
+			    "id": 1,
+			    "name": "Uni 1"
+			  }, {
+			    "id": 2,
+			    "name": "Uni 2"
+			  }]
+			}
+			""");
+		File.WriteAllText(Path.Combine(tempDir.FullName, "students.json"), """
+			{
+			  "students": [{
+			    "id": 1,
+			    "name": "Student 1"
+			  }, {
+			    "id": 2,
+			    "name": "Student 2"
+			  }]
+			}
+			""");
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadFromJsonFiles(tempDir.FullName);
+
+		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
+		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
+
+		Assert.AreEqual(2, objectGraph.Students.Count);
+		Assert.AreEqual("Student 1", objectGraph.Students[1].Name);
+		Assert.AreEqual("Student 2", objectGraph.Students[2].Name);
+	}
+
+	[TestMethod]
+	public void ReadFromFilesWithPartition()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.arts.json"), """
+			{
+			  "universities": [{
+			    "id": 1,
+			    "name": "Uni 1",
+			    "field": "arts"
+			  }]
+			}
+			""");
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.business.json"), """
+			{
+			  "universities": [{
+			    "id": 2,
+			    "name": "Uni 2",
+			    "field": "business"
+			  }]
+			}
+			""");
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.ReadFromJsonFiles(tempDir.FullName);
+
+		Assert.IsFalse(((IObjectCollection)objectGraph.Universities).IsModified);
+		Assert.AreEqual(0, ((IObjectCollection)objectGraph.Universities).ModifiedPartitions.Count);
+
+		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
+		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
+	}
+
+	[TestMethod]
+	public void ReadWrongPartitionFromFiles()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.arts.json"), """
+			{
+			  "universities": [{
+			    "id": 2,
+			    "name": "Uni 2",
+			    "field": "business"
+			  }]
+			}
+			""");
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+
+		objectGraph.ReadFromJsonFiles(tempDir.FullName);
+
+		Assert.IsTrue(((IObjectCollection)objectGraph.Universities).IsModified);
+	}
+
+	[TestMethod]
+	public void WriteToFiles()
+	{
+		using var tempDir = new TempDirectory();
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1"
+		});
+		objectGraph.Universities.Add(new()
+		{
+			Id = 2,
+			Name = "Uni 2"
+		});
+
+		objectGraph.Students.Add(new()
+		{
+			Id = 1,
+			Name = "Student 1"
+		});
+		objectGraph.Students.Add(new()
+		{
+			Id = 2,
+			Name = "Student 2"
+		});
+
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		string universities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.json"));
+		string students = File.ReadAllText(Path.Combine(tempDir.FullName, "students.json"));
+
+		Assert.IsTrue(universities.Contains("\"name\":\"Uni 1\""));
+		Assert.IsTrue(universities.Contains("\"name\":\"Uni 2\""));
+		Assert.IsTrue(students.Contains("\"name\":\"Student 1\""));
+		Assert.IsTrue(students.Contains("\"name\":\"Student 2\""));
+
+		Assert.IsFalse(universities.Contains("\"students:\""));
+		Assert.IsFalse(students.Contains("\"universities:\""));
+	}
+
+	[TestMethod]
+	public void WriteToFilesWithPartition()
+	{
+		using var tempDir = new TempDirectory();
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1",
+			Field = UniField.Arts
+		});
+		objectGraph.Universities.Add(new()
+		{
+			Id = 2,
+			Name = "Uni 2",
+			Field = UniField.Arts
+		});
+		objectGraph.Universities.Add(new()
+		{
+			Id = 3,
+			Name = "Uni 3",
+			Field = UniField.Business
+		});
+
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		string artsUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.arts.json"));
+		string businessUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.business.json"));
+
+		Assert.IsTrue(artsUniversities.Contains("\"name\":\"Uni 1\""));
+		Assert.IsTrue(artsUniversities.Contains("\"name\":\"Uni 2\""));
+		Assert.IsFalse(artsUniversities.Contains("\"name\":\"Uni 3\""));
+
+		Assert.IsFalse(businessUniversities.Contains("\"name\":\"Uni 1\""));
+		Assert.IsFalse(businessUniversities.Contains("\"name\":\"Uni 2\""));
+		Assert.IsTrue(businessUniversities.Contains("\"name\":\"Uni 3\""));
+	}
+
+	[TestMethod]
+	public void DeleteEmptyPartitionFiles()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.json"), "");
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.business.json"), "");
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1",
+			Field = UniField.Arts
+		});
+
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.json")));
+	}
+
+	[TestMethod]
+	public void OnlyWriteModifiedCollectionFiles()
+	{
+		using var tempDir = new TempDirectory();
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1",
+			Field = UniField.Arts
+		});
+		objectGraph.Universities.Add(new()
+		{
+			Id = 2,
+			Name = "Uni 2",
+			Field = UniField.Business
+		});
+		objectGraph.Students.Add(new()
+		{
+			Id = 1,
+			Name = "Student 1"
+		});
+
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		File.Delete(Path.Combine(tempDir.FullName, "universities.arts.json"));
+		File.Delete(Path.Combine(tempDir.FullName, "students.json"));
+
+		objectGraph.Universities.SetModified();
+
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
+	}
+
+	[TestMethod]
+	public void OnlyWriteModifiedPartitionFiles()
+	{
+		using var tempDir = new TempDirectory();
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new()
+		{
+			Id = 1,
+			Name = "Uni 1",
+			Field = UniField.Arts
+		});
+		objectGraph.Students.Add(new()
+		{
+			Id = 1,
+			Name = "Student 1"
+		});
+
+		// Write initial files
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
+
+		objectGraph.Universities.Add(new()
+		{
+			Id = 2,
+			Name = "Uni 2",
+			Field = UniField.Business
+		});
+
+		// Write after adding an item (also creates new partition)
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
+
+		// Now clean up to see that files are not created again
+		File.Delete(Path.Combine(tempDir.FullName, "universities.arts.json"));
+		File.Delete(Path.Combine(tempDir.FullName, "students.json"));
+
+		objectGraph.Universities.SetModified(objectGraph.Universities[2]);
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
+
+		// Also test remove methods (by key and item)
+		objectGraph.Universities.Remove(1);
+		objectGraph.Universities.Remove(objectGraph.Universities[2]);
+		// Non-existent keys/items have no effect
+		objectGraph.Students.Remove(101);
+		objectGraph.Students.Remove(new Student { Id = 102 });
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
+		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
+	}
+
+	[TestMethod]
+	public void ClearModifiedPartitionsWhenWritingToStream()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new() { Id = 1, Field = UniField.Arts });
+		var collection = (IObjectCollection)objectGraph.Universities;
+
+		using var stream = new MemoryStream();
+		objectGraph.WriteJson(stream);
+
+		Assert.IsFalse(collection.IsModified);
+		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+	}
+
+	[TestMethod]
+	public void ClearModifiedPartitionsWhenWritingCollectionToStream()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new() { Id = 1, Field = UniField.Arts });
+		var collection = (IObjectCollection)objectGraph.Universities;
+
+		using var stream = new MemoryStream();
+		objectGraph.WriteJson(stream, "universities");
+
+		Assert.IsFalse(collection.IsModified);
+		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+	}
+}

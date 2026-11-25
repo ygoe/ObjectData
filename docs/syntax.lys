@@ -1,0 +1,156 @@
+# Comments start with a hash character and reach to the end of the line.
+# A comment may start anywhere in a line (outside a string).
+# Empty lines are always ignored (except in a raw string).
+
+# The root level of the file is either an object or a list.
+# Only object properties or list items may appear on any same indentation level.
+
+# A line with a colon and space (outside a string) is an object property.
+# The order of properties within the same object should not matter.
+key: "value"
+
+# White-space around the property name is trimmed.
+# The value begins after the colon and any white-space.
+# The value can be any of these types and formats:
+# - string: Enclosed in double-quotes.
+#   The double-quote character and the backslash is prefixed with a backslash.
+#   The sequence \n represents a line break. The string value must be written in a single line.
+name: "something"
+# - raw string: Indicated by only the "|" character.
+#   The text begins in the next line with one more indentation.
+#   The indentation of the line with the shortest indentation will be trimmed from all lines.
+#   No characters are interpreted, backslashes and quotes have no special meaning.
+#   Empty lines in a raw string are preserved (except at the end) and need no indentation.
+#   The raw string ends before a line with the same indentation as the property.
+message: |
+  First line
+  Second line
+# - number: Only digits, optional a minus and a decimal separator.
+id: 123
+# - boolean: The words "yes" and "no", in lowercase only.
+enabled: yes
+# - date and time: ISO 8601 format (YYYY-MM-DD "T" hh:mm:ss.ffffff), without quotes.
+#   Date and time are separated with a single "T" character.
+#   The time can be shortened to include only hours and minutes, no less.
+#   The time can have an optional zone suffix.
+# - date: ISO 8601 format (YYYY-MM-DD), without quotes.
+# - time: ISO 8601 format (hh:mm:ss.ffffff), without quotes.
+#   The time can be shortened to include only hours and minutes, no less.
+validFrom: 2024-06-21T21:08Z
+# - null: No value. After a property name, it can also be left out.
+reference: null
+reference2:
+
+# When the property value is empty (no space after the colon required here), a new object or list starts in the next line with one more indentation.
+# If it does not, the property value is null. The parsing application can decide to interpret this as null, an empty string, empty list or other.
+details:
+  id: 12345
+  message: "Hello world."
+  # It would be an error to place values or list items on this indentation level.
+exclude:
+
+# Property names can contain white-space and other "special" characters other than a colon, quote, pipe or hash.
+some key: "contains a space"
+another\key: "backslash is not interpreted"
+$more.things: 123
+
+# Property names can be numbers or combinations of digits that are invalid numbers.
+1: 1
+2: 2
+2.45: 2.45
+3.4.5: 3.45
+
+# Property names can be reserved words.
+yes: "yes"
+no: "no"
+null: "null"
+
+# A line that starts with a dash and space is a list item.
+# The value begins after the dash and any white-space and must not be omitted.
+# The value can be a scalar (see object properties) or an object. Note that strings must be quoted here as well.
+# The order of items within the same list matters by the syntax. The parsing application may ignore the order, though.
+names:
+  - "Alice"
+  - "Bob"
+  # List item scalar value types need not be consistent by the syntax. The parsing application can have type constraints, though, as with all properties.
+  - 1234
+  - yes
+  - no
+  # In a list, the null value must be indicated with "null" because it cannot be just empty.
+  - null
+  # It would be an error to place values or object properties on this indentation level.
+
+# If a list item contains a colon and space, a new object begins with the first property.
+# More properties can follow in next lines with one more indentation than the first property that started the list item.
+items:
+  - id: 1
+    type: "normal"
+  - id: 2
+  - id: 3
+    type: "extended"
+    externalId: 12345
+    names:
+      - "Alice"
+      - "Bob"
+  # If a list item contains a property name but no value, the next line is a sub-object if indented more than the list item (even if the property names are aligned).
+  - details:
+      a: 1
+      b: 2
+    extraDetails: "some more"
+  - detailsNotRecommended:
+    subobjectA: 1
+    subobjectB: 2
+  # If the next line starts with a list itself, the first property's value will be that list.
+  # The first line that is indented more than the parent list item and that is not a list item anymore is considered another object property.
+  # The sub-list must be indented more than the object properties, if there are any after the list property.
+  - names:
+      - "Alice"
+      - "Bob"
+    type: "extended"
+  - names:
+      - "Alice"
+      - "Bob"
+  - id: 4
+
+# Lists can be nested.
+nestedLists:
+  - - "1a"
+    - "1b"
+  - - - "2a"
+    - "3a"
+  - - "4a"
+  - - "5a"
+
+# It is recommended to always use two spaces as indentation level to match the dash and space for a list item.
+# Any number of spaces or tabs are accepted, though.
+# Spaces and tabs are not distinguished, only their number matters, so tabs should be avoided and never mixed with spaces.
+# A line is considered indented more/less than another if it has more/less white-space characters at the beginning.
+
+# Comments may occur everywhere outside a string value.
+example:# Valid comment, object starts below
+  key1: # Valid comment, value remains null
+  key2:
+    - "item1" # Valid comment after any value
+    - 123 # Valid comment after any value
+    - yes # Valid comment after any value
+  key3: | # Valid comment after raw string start
+    line1
+    line2 # Not a comment
+
+
+syntaxTokenTypes:
+  - none
+  - comment
+  - startObject
+  - startList
+  - endObjectOrList
+  - propertyName
+  - stringValue
+  - rawStringValue
+  - numberValue
+  - booleanValue
+  - dateTimeValue
+  - dateTimeOffsetValue
+  - dateValue
+  - timeValue
+  - nullValue
