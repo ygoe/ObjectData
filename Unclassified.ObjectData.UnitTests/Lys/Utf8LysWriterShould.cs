@@ -602,6 +602,21 @@ public class Utf8LysWriterShould
 	}
 
 	[TestMethod]
+	public void WriteLocalDateTimeWithNumericOffset()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteDateTimeProperty("key", new DateTime(2024, 7, 31, 23, 58, 0, DateTimeKind.Local));
+		writer.EndObjectOrList();
+
+		// Also in a local time zone without offset, which "Z" would make unreadable as local
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.MatchesRegex(@"^key: 2024-07-31T23:58[+-][0-9]{2}:[0-9]{2}\n\z", lys);
+	}
+
+	[TestMethod]
 	public void WriteRawStringInList()
 	{
 		var stream = new MemoryStream();

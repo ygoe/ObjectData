@@ -618,14 +618,17 @@ public class Utf8LysWriter
 	/// </summary>
 	/// <remarks>
 	/// A UTC value is written with "Z" and a local value with the offset of the local time zone at
-	/// that time, so it reads back as the same instant. Seconds and fractions of a second are only
-	/// written if they are not zero.
+	/// that time, so it reads back as the same instant. A local value always gets a numeric offset,
+	/// "+00:00" in a time zone without offset, so that <see cref="Utf8LysReader.GetDateTime"/> reads
+	/// it back as local, not as UTC. Seconds and fractions of a second are only written if they are
+	/// not zero.
 	/// </remarks>
 	public void WriteDateTimeValue(DateTime value)
 	{
 		if (value.Kind != DateTimeKind.Unspecified)
 		{
-			WriteDateTimeOffsetValue(new DateTimeOffset(value));
+			bool isUtc = value.Kind == DateTimeKind.Utc;
+			WriteDateTimeWithOffset(new DateTimeOffset(value), useUtcDesignator: isUtc);
 			return;
 		}
 
@@ -668,17 +671,7 @@ public class Utf8LysWriter
 	/// </remarks>
 	public void WriteDateTimeOffsetValue(DateTimeOffset value)
 	{
-		string timeFormat =
-			value.Ticks % TimeSpan.TicksPerSecond != 0 ? "HH:mm:ss.FFFFFFF" :
-			value.Second > 0 ? "HH:mm:ss" :
-			"HH:mm";
-		PrepareWriteValue();
-		WriteText(value.ToString("yyyy-MM-dd'T'" + timeFormat, CultureInfo.InvariantCulture));
-		if (value.Offset == TimeSpan.Zero)
-			WriteChar('Z');
-		else
-			WriteText(value.ToString("%K", CultureInfo.InvariantCulture));
-		state = State.AfterValue;
+		WriteDateTimeWithOffset(value, useUtcDesignator: value.Offset == TimeSpan.Zero);
 	}
 
 	/// <summary>
@@ -839,6 +832,29 @@ public class Utf8LysWriter
 		WriteChar('"');
 		WriteText(EscapeString(value));
 		WriteChar('"');
+		state = State.AfterValue;
+	}
+
+	/// <summary>
+	/// Writes a date and time value with its offset, or with "Z" if
+	/// <paramref name="useUtcDesignator"/> is set.
+	/// </summary>
+	/// <remarks>
+	/// "Z" must only be used for UTC values: <see cref="Utf8LysReader.GetDateTime"/> reads it as
+	/// <see cref="DateTimeKind.Utc"/> and a numeric offset as <see cref="DateTimeKind.Local"/>.
+	/// </remarks>
+	private void WriteDateTimeWithOffset(DateTimeOffset value, bool useUtcDesignator)
+	{
+		string timeFormat =
+			value.Ticks % TimeSpan.TicksPerSecond != 0 ? "HH:mm:ss.FFFFFFF" :
+			value.Second > 0 ? "HH:mm:ss" :
+			"HH:mm";
+		PrepareWriteValue();
+		WriteText(value.ToString("yyyy-MM-dd'T'" + timeFormat, CultureInfo.InvariantCulture));
+		if (useUtcDesignator)
+			WriteChar('Z');
+		else
+			WriteText(value.ToString("%K", CultureInfo.InvariantCulture));
 		state = State.AfterValue;
 	}
 

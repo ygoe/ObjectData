@@ -1827,9 +1827,17 @@ public ref struct Utf8LysReader
 	/// Returns the date and time value of the current Lys token.
 	/// </summary>
 	/// <remarks>
-	/// A value with a zone is returned as <see cref="DateTimeKind.Utc"/>, a value without one as
-	/// <see cref="DateTimeKind.Unspecified"/>, so that the result doesn't depend on the local time
-	/// zone.
+	/// <para>
+	/// A value with the zone <c>Z</c> is returned as <see cref="DateTimeKind.Utc"/>, a value with a
+	/// numeric offset as <see cref="DateTimeKind.Local"/>, converted to the local time zone, and a
+	/// value without zone as <see cref="DateTimeKind.Unspecified"/>. This matches
+	/// <see cref="Utf8LysWriter.WriteDateTimeValue"/>, so that each kind reads back as written, and
+	/// <see cref="System.Text.Json.Utf8JsonReader.GetDateTime"/>.
+	/// </para>
+	/// <para>
+	/// A local value keeps its instant, but its clock time depends on the local time zone of the
+	/// reading machine. Use <see cref="GetDateTimeOffset"/> to keep the offset as written.
+	/// </para>
 	/// </remarks>
 	public readonly DateTime GetDateTime()
 	{
@@ -1840,8 +1848,13 @@ public ref struct Utf8LysReader
 
 		if (TokenType == LysTokenType.DateTimeOffsetValue)
 		{
+			if (ValueSpan[^1] == 'Z')
+			{
+				return ParseValue(static text =>
+					DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).UtcDateTime);
+			}
 			return ParseValue(static text =>
-				DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).UtcDateTime);
+				DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).LocalDateTime);
 		}
 		return ParseValue(static text => DateTime.Parse(text, CultureInfo.InvariantCulture));
 	}

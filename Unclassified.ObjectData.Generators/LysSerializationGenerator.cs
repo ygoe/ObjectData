@@ -234,8 +234,10 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				}
 				else
 				{
-					expectedToken = prop.SerializeType + "Value";
-					deserializeCode.AppendLineIndented(6, $"else if (reader.TokenType == LysTokenType.{expectedToken})");
+					string[] tokenTypes = GetAcceptedTokenTypes(prop.SerializeType);
+					expectedToken = string.Join(" or ", tokenTypes);
+					string isAccepted = string.Join(" || ", tokenTypes.Select(t => $"reader.TokenType == LysTokenType.{t}"));
+					deserializeCode.AppendLineIndented(6, $"else if ({isAccepted})");
 					deserializeCode.AppendLineIndented(6, "{");
 					string readMethod = GetReadMethod(prop.Type);
 					deserializeCode.AppendIndent(7);
@@ -294,16 +296,10 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			}
 			else
 			{
-				if (prop.SerializeType == "String")
-				{
-					deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.StringValue && reader.TokenType != LysTokenType.RawStringValue)");
-					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StringValue or RawStringValue."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
-				}
-				else
-				{
-					deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.{prop.SerializeType}Value)");
-					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting {prop.SerializeType}Value."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
-				}
+				string[] tokenTypes = GetAcceptedTokenTypes(prop.SerializeType);
+				string isRejected = string.Join(" && ", tokenTypes.Select(t => $"reader.TokenType != LysTokenType.{t}"));
+				deserializeCode.AppendLineIndented(5, $@"if ({isRejected})");
+				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting {string.Join(" or ", tokenTypes)}."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 
 				string readMethod = GetReadMethod(prop.Type);
 				deserializeCode.AppendIndent(5);
@@ -604,6 +600,20 @@ public class LysSerializationGenerator : IIncrementalGenerator
 
 		return properties;
 	}
+
+	/// <summary>
+	/// Returns the Lys token types that a value of the Lys type <paramref name="lysType"/> may have.
+	/// </summary>
+	/// <remarks>
+	/// A <see cref="DateTime"/> is written with or without zone depending on its kind, and a string
+	/// as quoted or raw string, so both token types must be read.
+	/// </remarks>
+	private static string[] GetAcceptedTokenTypes(string lysType) => lysType switch
+	{
+		"DateTime" => ["DateTimeValue", "DateTimeOffsetValue"],
+		"String" => ["StringValue", "RawStringValue"],
+		_ => [lysType + "Value"]
+	};
 
 	private static string GetReadMethod(string type) => type switch
 	{

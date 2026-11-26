@@ -74,7 +74,7 @@ All public instance properties with a getter and a setter are serialized, includ
 
 When an object is read, a property that is missing in the data is not assigned, so it keeps the value that the constructor or the property initializer has set. A null in the data sets a nullable property to null, even if its initial value is not null. A property that cannot hold null, and a list or array, keeps its initial value for null. Properties in the data that the class doesn't have are ignored, and they are lost when the object is written again. **An empty list is written as null**, so initialize list properties (`= []`) if they should read back as empty lists instead of null.
 
-A `DateTime` with `DateTimeKind.Utc` or `Local` is written with its zone, `Z` for UTC; a value with `Unspecified` kind is written without. On reading, a value with a zone becomes a UTC `DateTime` and one without stays `Unspecified`.
+A `DateTime` keeps its `Kind` when it is written and read again, in Lys as in JSON. A `Utc` value is written with `Z`, a `Local` value with the offset of the local time zone, e.g. `+02:00` or `+00:00`, and an `Unspecified` value without zone. On reading, `Z` becomes `Utc`, an offset becomes `Local`, converted to the local time zone of the reading machine, and a value without zone stays `Unspecified`. A local value thus keeps its instant, but not its clock time if it is read in another time zone; use `DateTimeOffset` to keep the offset as written.
 
 ### References to other collections
 

@@ -434,6 +434,47 @@ public class ObjectGraphLysShould
 	}
 
 	[TestMethod]
+	public void ReadRawStringsInList()
+	{
+		string source = """
+			universities:
+			  - id: 1
+			    managers:
+			      - |
+			        Line 1
+			        Line 2
+			      - "Quoted"
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
+
+		CollectionAssert.AreEqual(
+			new[] { "Line 1\r\nLine 2", "Quoted" },
+			objectGraph.Universities[1].Managers);
+	}
+
+	[TestMethod]
+	[DataRow(DateTimeKind.Utc)]
+	[DataRow(DateTimeKind.Local)]
+	[DataRow(DateTimeKind.Unspecified)]
+	public void ReadDateTimeWithKindAsWritten(DateTimeKind kind)
+	{
+		var dateTime = new DateTime(2024, 7, 31, 23, 58, 0, kind);
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new StudentWithBirthDate { Id = 1, DateTime = dateTime });
+		var stream = new MemoryStream();
+		objectGraph.WriteLys(stream);
+
+		var objectGraph2 = new MyObjectGraph();
+		objectGraph2.ReadLys(stream.ToArray());
+
+		DateTime? readDateTime = ((StudentWithBirthDate)objectGraph2.Students[1]).DateTime;
+		Assert.AreEqual(kind, readDateTime?.Kind);
+		Assert.AreEqual(dateTime, readDateTime);
+	}
+
+	[TestMethod]
 	public void ReadFlagsEnum()
 	{
 		string source = """

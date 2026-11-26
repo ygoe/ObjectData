@@ -1603,7 +1603,6 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	[DataRow("2001-02-03T04:05:06+02:00", "2001-02-03T02:05:06", DateTimeKind.Utc)]
 	[DataRow("2001-02-03T04:05:06Z", "2001-02-03T04:05:06", DateTimeKind.Utc)]
 	[DataRow("2001-02-03T04:05:06", "2001-02-03T04:05:06", DateTimeKind.Unspecified)]
 	[DataRow("2001-02-03", "2001-02-03T00:00:00", DateTimeKind.Unspecified)]
@@ -1624,6 +1623,25 @@ public class Utf8LysReaderShould
 			expectedClockTime,
 			dateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
 		Assert.AreEqual(expectedKind, dateTime.Kind);
+	}
+
+	[TestMethod]
+	[DataRow("2001-02-03T04:05:06+02:00", "2001-02-03T02:05:06")]
+	[DataRow("2001-02-03T04:05:06+00:00", "2001-02-03T04:05:06")]
+	public void GetDateTimeWithOffsetAsLocal(string value, string expectedUtcClockTime)
+	{
+		string source = $"key: {value}";
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
+		reader.Read();   // StartObject
+		reader.Read();   // PropertyName
+		reader.Read();   // DateTimeOffsetValue
+
+		DateTime dateTime = reader.GetDateTime();
+
+		Assert.AreEqual(DateTimeKind.Local, dateTime.Kind);
+		Assert.AreEqual(
+			expectedUtcClockTime,
+			dateTime.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
 	}
 
 	private static List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> RunReader(
