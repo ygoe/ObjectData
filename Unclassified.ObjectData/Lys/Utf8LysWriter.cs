@@ -313,9 +313,7 @@ public class Utf8LysWriter
 		}
 		else
 		{
-			// This seems to be very inefficient but .NET doesn't have a better way without using exponential format.
-			// Drop last decimal because it contains rounding errors.
-			WriteText(value.ToString("F6", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.'));
+			WriteText(ToPlainDecimal(value.ToString("R", CultureInfo.InvariantCulture)));
 		}
 		state = State.AfterValue;
 	}
@@ -352,9 +350,7 @@ public class Utf8LysWriter
 		}
 		else
 		{
-			// This seems to be very inefficient but .NET doesn't have a better way without using exponential format.
-			// Drop last decimal because it contains rounding errors.
-			WriteText(value.ToString("F14", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.'));
+			WriteText(ToPlainDecimal(value.ToString("R", CultureInfo.InvariantCulture)));
 		}
 		state = State.AfterValue;
 	}
@@ -377,9 +373,11 @@ public class Utf8LysWriter
 	public void WriteNumberValue(decimal value)
 	{
 		PrepareWriteValue();
-		// This seems to be very inefficient but .NET doesn't have a better way without using exponential format.
-		// Drop last decimal because it contains rounding errors.
-		WriteText(value.ToString("F14", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.'));
+		// The default decimal format never uses exponential format and keeps all digits
+		string text = value.ToString(CultureInfo.InvariantCulture);
+		if (text.Contains('.'))
+			text = text.TrimEnd('0').TrimEnd('.');
+		WriteText(text);
 		state = State.AfterValue;
 	}
 
@@ -628,6 +626,40 @@ public class Utf8LysWriter
 				return true;
 		}
 		return false;
+	}
+
+	/// <summary>
+	/// Converts a number in round-trip format to plain decimal notation with the same digits.
+	/// </summary>
+	/// <remarks>
+	/// The round-trip format ("R") gives the shortest digits that parse back to the same binary
+	/// value, but uses exponential notation for very small and very large values, which Lys does
+	/// not allow. Moving the decimal point keeps the digits, so the value stays exact.
+	/// </remarks>
+	/// <param name="roundTripText">A finite number formatted with "R" and the invariant culture.</param>
+	private static string ToPlainDecimal(string roundTripText)
+	{
+		int exponentIndex = roundTripText.IndexOf('E');
+		if (exponentIndex == -1)
+			return roundTripText;
+
+		string exponentText = roundTripText[(exponentIndex + 1)..];
+		int exponent = int.Parse(exponentText, CultureInfo.InvariantCulture);
+		string mantissa = roundTripText[..exponentIndex];
+		bool isNegative = mantissa.StartsWith('-');
+		if (isNegative)
+			mantissa = mantissa[1..];
+
+		int pointIndex = mantissa.IndexOf('.');
+		int integerDigitCount = pointIndex != -1 ? pointIndex : mantissa.Length;
+		string digits = mantissa.Replace(".", "");
+		int newPointIndex = integerDigitCount + exponent;
+
+		string plain =
+			newPointIndex <= 0 ? "0." + new string('0', -newPointIndex) + digits :
+			newPointIndex >= digits.Length ? digits + new string('0', newPointIndex - digits.Length) :
+			digits[..newPointIndex] + "." + digits[newPointIndex..];
+		return isNegative ? "-" + plain : plain;
 	}
 
 	private static string EscapeString(string str)

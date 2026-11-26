@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Unclassified.ObjectData.Lys;
 
@@ -260,6 +261,114 @@ public class Utf8LysWriterShould
 			key_decimal?: 12.34
 			key_decimal?n: null
 			""", true), lys);
+	}
+
+	[TestMethod]
+	[DataRow(0.1, "0.1")]
+	[DataRow(0.3, "0.3")]
+	[DataRow(0.1 + 0.2, "0.30000000000000004")]
+	[DataRow(1e-20, "0.00000000000000000001")]
+	[DataRow(-1.5e-7, "-0.00000015")]
+	[DataRow(1e15, "1000000000000000")]
+	[DataRow(1.2345e20, "123450000000000000000")]
+	[DataRow(-0.0, "-0")]
+	public void WriteDoubleNumberWithShortestExactDigits(double value, string expectedText)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteNumberProperty("key", value);
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual($"key: {expectedText}\n", lys);
+	}
+
+	[TestMethod]
+	[DataRow(-12.34f, "-12.34")]
+	[DataRow(1e-7f, "0.0000001")]
+	[DataRow(3.4028235e38f, "340282350000000000000000000000000000000")]
+	public void WriteSingleNumberWithShortestExactDigits(float value, string expectedText)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteNumberProperty("key", value);
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual($"key: {expectedText}\n", lys);
+	}
+
+	[TestMethod]
+	[DataRow(double.Epsilon)]
+	[DataRow(double.MaxValue)]
+	[DataRow(double.MinValue)]
+	[DataRow(1.0 / 3)]
+	[DataRow(-0.0)]
+	public void WriteDoubleNumberThatReadsBackUnchanged(double value)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteNumberProperty("key", value);
+		writer.EndObjectOrList();
+
+		var reader = new Utf8LysReader(stream.ToArray(), new LysReaderOptions());
+		reader.Read();   // StartObject
+		reader.Read();   // PropertyName
+		reader.Read();   // NumberValue
+		double readValue = reader.GetDouble();
+
+		Assert.AreEqual(
+			BitConverter.DoubleToInt64Bits(value),
+			BitConverter.DoubleToInt64Bits(readValue));
+	}
+
+	[TestMethod]
+	[DataRow(float.Epsilon)]
+	[DataRow(float.MaxValue)]
+	[DataRow(float.MinValue)]
+	[DataRow(1.0f / 3)]
+	public void WriteSingleNumberThatReadsBackUnchanged(float value)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteNumberProperty("key", value);
+		writer.EndObjectOrList();
+
+		var reader = new Utf8LysReader(stream.ToArray(), new LysReaderOptions());
+		reader.Read();   // StartObject
+		reader.Read();   // PropertyName
+		reader.Read();   // NumberValue
+		float readValue = reader.GetSingle();
+
+		Assert.AreEqual(BitConverter.SingleToInt32Bits(value), BitConverter.SingleToInt32Bits(readValue));
+	}
+
+	[TestMethod]
+	[DataRow("0.000000000000001", "0.000000000000001")]
+	[DataRow("-0.0000000000000000000000000001", "-0.0000000000000000000000000001")]
+	[DataRow("1.234567890123456789", "1.234567890123456789")]
+	[DataRow("79228162514264337593543950335", "79228162514264337593543950335")]
+	[DataRow("100", "100")]
+	[DataRow("100.500", "100.5")]
+	public void WriteDecimalNumberWithAllDigits(string value, string expectedText)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteNumberProperty("key", decimal.Parse(value, CultureInfo.InvariantCulture));
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual($"key: {expectedText}\n", lys);
 	}
 
 	[TestMethod]
