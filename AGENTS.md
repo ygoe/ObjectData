@@ -2,7 +2,9 @@
 
 A .NET library that persists an in-memory graph of keyed object collections to Lys or JSON files. All serialization code is produced by Roslyn source generators, with no reflection, so it is AOT-compatible.
 
-## Commands
+## Build & test
+
+The library targets .NET 9 and .NET 10. The solution is `Unclassified.ObjectData.sln`.
 
 ```powershell
 dotnet build Unclassified.ObjectData.sln
@@ -12,14 +14,22 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 ```
 
 - `Directory.Build.props` sends all build output to `artifacts/` (`artifacts/bin/<project>/debug`, `artifacts/obj/...`), not to per-project `bin/obj`.
+- Unit tests use MSTest on the Microsoft.Testing.Platform runner; see Unit test guidelines.
+- Every build of the library also packs it as a NuGet package (`GeneratePackageOnBuild`). The package metadata is in `Unclassified.ObjectData.csproj`, and the root `README.md` is packed as the package readme, so it must exist and describe the current state of the library. `Unclassified.NetRevisionTask` sets the version from the git history at build time; don't add a `Version` property.
+- The package carries the generator assembly as an analyzer (target `AddGeneratorsToPackage` in `Unclassified.ObjectData.csproj`), not as a package dependency.
 - The test project sets `EmitCompilerGeneratedFiles`, so generator output can be inspected under `artifacts/obj/Unclassified.ObjectData.UnitTests/debug/generated/Unclassified.ObjectData.Generators/<GeneratorName>/`. Read these files when debugging generator changes.
-- Tests use MSTest. Test classes are named `<Subject>Should` / `<Subject>ShouldFailTo`, and the methods read as the rest of the sentence.
+
+## Library constraints
+
+- **.NET Native AOT compatible** (`IsAotCompatible=true` on the library). Do **not** introduce reflection, dynamic code, or anything that breaks trimming.
+- Minimal or zero SBOM (besides .NET).
+- All serialization code for user types is produced by the source generators at compile time, never by reflection at run time.
 
 ## Projects
 
-- **Unclassified.ObjectData** (net9.0, AOT-compatible): the runtime. It holds `ObjectGraph`, `ObjectCollection<TObject, TKey>`, the attributes, the serialization interfaces and the Lys reader/writer.
+- **Unclassified.ObjectData** (net9.0 and net10.0, AOT-compatible): the library (runtime). It holds `ObjectGraph`, `ObjectCollection<TObject, TKey>`, the attributes, the serialization interfaces and the Lys reader/writer.
 - **Unclassified.ObjectData.Generators** (netstandard2.0, Roslyn `IIncrementalGenerator`s): it generates the code for user types. It must stay netstandard2.0 (polyfills are in `Util/NetStandardCompatibility.cs`). Generator models must be value-equatable for incremental caching, so use records and `EquatableList<T>`, not plain lists or symbols.
-- **Unclassified.ObjectData.UnitTests**: it references the generator as an analyzer (`OutputItemType="Analyzer"`) and as an assembly, so that `TestSupport/GeneratorRunner` can run the generators on a source string to test what they reject. `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
+- **Unclassified.ObjectData.UnitTests** (net9.0): the MSTest tests; see Unit test guidelines. It references the generator as an analyzer (`OutputItemType="Analyzer"`) and as an assembly, so that `TestSupport/GeneratorRunner` can run the generators on a source string to test what they reject. `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
 
 ## Architecture
 
@@ -101,6 +111,7 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 
 ### Messages
 
+- Write log messages as message templates with named placeholders in PascalCase, never with string interpolation, and without a trailing period. A log message is a single statement: join a second part with a comma or semicolon instead of starting a new sentence. Refer to an entity by its name in escaped quotes (`"Collection \"{CollectionName}\" could not be written to {FilePath}"`).
 - Write exception messages as a short sentence that names the problem and ends with a period: `"Unexpected end of file."`, `"Inconsistent indentation."`.
 
 ## General coding guidelines
@@ -109,7 +120,7 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 - Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
 - Keep lines within 100 chars, counting a tab as 4 columns. Go past that only where a break would hurt readability or deviate from similar lines nearby, and rarely past 120. An auto-property declaration such as `public Type Name { get; set; }` stays on one line even when it is longer: once it is wrapped, the formatter requires the accessor braces on lines of their own, which is worse.
 - When wrapping calls, either move all call arguments together on the next line, or move each argument on its own line. Never place more than one argument in a line where all arguments span multiple lines. When wrapping arguments, always wrap the first argument and don't keep it on the line with the method name. Only deviate from this rule for groups of adjacent short arguments that belong together, e.g. coordinates with x and y, or maps with key and value, and where the line length limit is not exceeded.
-- Files use CRLF line endings unless LF endings are necessary (e.g. for Bash scripts), and `.gitattributes` disables git's line ending normalization, so write new and edited files with CRLF.
+- Files use CRLF line endings unless LF endings are necessary (e.g. for Bash scripts), and `.gitattributes` disables git's line ending normalization, so write new and edited files with CRLF. A tool that can only write LF endings needs a conversion of each file it creates to CRLF, e.g. with a short PowerShell command, keeping UTF-8 without BOM; edits keep a file's existing endings.
 - Files use UTF-8 encoding without BOM.
 
 ## Comment policy
@@ -155,20 +166,22 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 - When adding or changing a public, protected or exported member, give it a comment that at least states what it does. Also describe private members where it provides value and cannot easily be derived from the code. Prefer a more descriptive name over a simple description, e.g. `modifiedPartitions` instead of `partitions` with a comment stating "the partitions that were modified".
 - Use XML doc comments with a `<summary>` element for the most important part and an optional `<remarks>` for details or the why. `<param>` and `<returns>` may be omitted if obvious from the names; but must be complete if used. An `async Task` method without a true return value needs no `<returns>`. Keep `<param>` tags and contents in one line and indent wrapped lines with two spaces. Use `<para>` for longer remarks.
 - In XML doc comments, refer to types and members with `<see cref="..."/>` and to parameters with `<paramref name="..."/>` (or `<typeparamref name="..."/>`), so the references follow renames.
+- The library generates its XML documentation file (`GenerateDocumentationFile`), so the build warns about a public or protected member without a doc comment (CS1591), an ambiguous or unresolved `cref` (CS0419, CS1574) and a `<param>` tag that does not match the parameters (CS1572, CS1573). A change adds none of these warnings to the members it touches.
 
 ## Unit test guidelines
 
 ### Projects and naming
 
-- Unit tests live in `Unclassified.ObjectData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows. Tests of the failure behaviour of that type (exceptions, rejected input) go into a second class `XxxShouldFailTo` next to it, with method names that complete that sentence (`ReadRootValue`).
+- Unit tests live in `Unclassified.ObjectData.UnitTests/` (MSTest). A test class is named `XxxShould` after the type whose behaviour it shows.
+- A test where the operation reports to its caller that it did not do what was asked (it throws, returns an error result or `false` from a `Try` method, or a generator reports a diagnostic) goes into a second class `XxxShouldFailTo` next to it. Its method name is the attempted operation with the condition that prevents it, completing that sentence (`ObjectCollectionShouldFailTo.AddItemWithDuplicateKey`), not the check that detects it. A type gets an `XxxShouldFailTo` class only when it has such tests. An abstract test class shared by several implementations gets an abstract `XxxShouldFailTo` counterpart in the same way.
+- A test where the type declines, ignores, skips or limits something without reporting it shows ordinary behaviour and stays in `XxxShould`, named with the verb of the outcome (`IgnoreRemovingMissingItem`). What a failed operation leaves behind, such as state it keeps or rolls back, is also a behaviour of its own in `XxxShould` (`KeepExistingFileWhenWriteFails`).
 - Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`AddItemWithDuplicateKey`, not `AddAnItemWithADuplicateKey`).
 - A test file mirrors the directory and namespace of the type under test: `Unclassified.ObjectData/Lys/LysException.cs` is tested in `Unclassified.ObjectData.UnitTests/Lys/LysExceptionShould.cs`, namespace `Unclassified.ObjectData.UnitTests.Lys`. Split a large test class into partial class files by domain, like other classes.
-- A type that is split into partial files by domain may have one test class per part, named `<Type><Domain>Should` (`ObjectGraphLysShould` for `ObjectGraph.Lys.cs`), when the parts have mirrored APIs whose tests would otherwise share their names.
-- Generator behaviour is tested through the code generated for the shared model in `Models/`. Such a test class is named after the generated behaviour it shows (`SerializedNamesShould`), not after a generator type, and lives in the test project root rather than mirroring the generator project's directories.
+- A type whose tests would make one class too large may have one test class per entry point or per partial file, named `<Type><Domain>Should` (`ObjectGraphLysShould` for `ObjectGraph.Lys.cs`). This also avoids clashing method names where the parts have mirrored APIs.
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
 - Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the IDs of its test objects or the files it expects in its directory.
-- Tests run in parallel per method. Mark a test that changes static state `[DoNotParallelize]`, on the line of `[TestMethod]`: `[TestMethod, DoNotParallelize]`.
+- Generator behaviour is tested through the code generated for the shared model in `Models/`. Such a test class is named after the generated behaviour it shows (`SerializedNamesShould`), not after a generator type, and lives in the test project root rather than mirroring the generator project's directories.
 
 ### Where test knowledge goes
 
@@ -176,20 +189,22 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 
 ### Test project setup
 
-- Make the library's internal types visible to the test project with `InternalsVisibleTo`, so tests can call them directly instead of making them public.
+- Where a test needs an internal type of the library, make the internal types visible to the test project with `InternalsVisibleTo` in `Unclassified.ObjectData.csproj`, so tests call them directly instead of making them public.
 - Run the tests with `dotnet test --project Unclassified.ObjectData.UnitTests`. `global.json` selects the Microsoft.Testing.Platform runner, so the test project must keep `EnableMSTestRunner`.
 
 ### Test doubles
 
-- Use real collaborators, not a mocking library. The only boundary to the outside world is the file system: a test of a single document reads from or writes to a `MemoryStream`, and a test of the `…Files` methods uses a real temporary directory that it deletes afterwards (`TempDirectory`).
+- Use real collaborators, not a mocking library. The only boundary to the outside world is the file system: a test of a single document reads from or writes to a `MemoryStream`, and a test of the `…Files` methods uses a real temporary directory that it deletes afterwards (`TempDirectory`). Where a test needs to observe a collaborator, a small helper derives from the real type or implements the real interface.
 - Keep shared test setup in helpers in a `TestSupport/` directory of the test project, namespace `Unclassified.ObjectData.UnitTests.TestSupport`, which the test project imports globally.
 - The shared test model and the custom serializers it uses live in `Models/`, namespace `Unclassified.ObjectData.UnitTests.Models`, which the test project imports globally. A serializer extension class must stay in the namespace of the model class that uses it, because the generated code finds its extension methods through that namespace.
 
 ### Test data
 
-- Build values that the code under test receives from a file the way they arrive, e.g. parse Lys or JSON from text instead of constructing the objects in code. A value set in code can have a different runtime type, and the test would fail, or pass, for a reason that does not occur in operation.
+- Feed the code under test its data the way it receives it in operation. Data that arrives by another path can have a different shape or timing, and the test would fail, or pass, for a reason that does not occur in operation.
+- Build values that the code under test receives from a file the way they arrive: parse Lys or JSON from text instead of constructing the objects in code, which can give a value a different runtime type.
 
 ### Shared state
 
 - A test never depends on what an earlier test left behind: it creates the object graph and the files it needs itself.
+- Tests run in parallel per method (`MSTestSettings.cs`). Mark a test that changes static state `[DoNotParallelize]`, on the line of `[TestMethod]`: `[TestMethod, DoNotParallelize]`.
 - A test that changes static state restores it in `finally`, in addition to being marked `[DoNotParallelize]`, so that later tests see the original value.
