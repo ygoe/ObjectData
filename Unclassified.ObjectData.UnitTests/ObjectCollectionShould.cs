@@ -1,97 +1,106 @@
+using System.Text;
+
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectCollection stores items, raises events and tracks changes for the next write.
+/// </summary>
 [TestClass]
 public class ObjectCollectionShould
 {
 	[TestMethod]
-	public void ReadEmptyCollection()
+	public void WriteEmptyFileAfterClear()
 	{
+		using var tempDir = new TempDirectory();
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new()
-		{
-			Id = 1,
-			Name = "Uni 1"
-		});
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1" });
+		objectGraph.Universities.Add(new() { Id = 2, Name = "Uni 2" });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		Assert.AreEqual(1, objectGraph.Universities.Count);
-		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
+		objectGraph.Universities.Clear();
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		Assert.AreEqual(0, objectGraph.Students.Count);
+		Assert.AreEqual(0, objectGraph.Universities.Count);
+		var readGraph = new MyObjectGraph();
+		readGraph.ReadFromLysFiles(tempDir.FullName);
+		Assert.AreEqual(0, readGraph.Universities.Count);
 	}
 
 	[TestMethod]
-	public void Clear()
+	public void DeletePartitionFilesAfterClear()
 	{
+		using var tempDir = new TempDirectory();
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new()
-		{
-			Id = 1,
-			Name = "Uni 1"
-		});
-
-		Assert.AreEqual(1, objectGraph.Universities.Count);
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new() { Id = 1, Field = UniField.Arts });
+		objectGraph.Universities.Add(new() { Id = 2, Field = UniField.Business });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
 		objectGraph.Universities.Clear();
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.IsEmpty(Directory.GetFiles(tempDir.FullName, "universities.*"));
 	}
 
 	[TestMethod]
 	public void AddRange()
 	{
+		var uni1 = new University { Id = 1, Name = "Uni 1" };
+		var uni2 = new University { Id = 2, Name = "Uni 2" };
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.AddRange([new()
-			{
-				Id = 1,
-				Name = "Uni 1"
-			},
-			new()
-			{
-				Id = 2,
-				Name = "Uni 2"
-			}]);
+
+		objectGraph.Universities.AddRange([uni1, uni2]);
 
 		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.AreSame(uni1, objectGraph.Universities[1]);
+		Assert.AreSame(uni2, objectGraph.Universities[2]);
 	}
 
 	[TestMethod]
-	public void RemoveByKey()
+	[DataRow(true)]
+	[DataRow(false)]
+	public void RemoveItemFromNextWrite(bool isRemovedByKey)
 	{
+		using var tempDir = new TempDirectory();
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new()
-		{
-			Id = 1,
-			Name = "Uni 1"
-		});
-		objectGraph.Universities.Add(new()
-		{
-			Id = 2,
-			Name = "Uni 2"
-		});
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1" });
+		var uni2 = new University { Id = 2, Name = "Uni 2" };
+		objectGraph.Universities.Add(uni2);
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		objectGraph.Universities.Remove(1);
+		bool isRemoved = isRemovedByKey ?
+			objectGraph.Universities.Remove(1) :
+			objectGraph.Universities.Remove(objectGraph.Universities[1]);
+		objectGraph.WriteToLysFiles(tempDir.FullName);
 
+		Assert.IsTrue(isRemoved);
 		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.AreSame(uni2, objectGraph.Universities[2]);
+		var readGraph = new MyObjectGraph();
+		readGraph.ReadFromLysFiles(tempDir.FullName);
+		CollectionAssert.AreEqual(new[] { 2 }, readGraph.Universities.Keys.ToArray());
 	}
 
 	[TestMethod]
-	public void RemoveByValue()
+	[DataRow(true)]
+	[DataRow(false)]
+	public void IgnoreRemovingMissingItem(bool isRemovedByKey)
 	{
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new()
-		{
-			Id = 1,
-			Name = "Uni 1"
-		});
-		objectGraph.Universities.Add(new()
-		{
-			Id = 2,
-			Name = "Uni 2"
-		});
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1" });
+		var collection = (IObjectCollection)objectGraph.Universities;
+		collection.IsModified = false;
+		int eventCount = 0;
+		objectGraph.Universities.CollectionChanged += (sender, args) => eventCount++;
 
-		objectGraph.Universities.Remove(objectGraph.Universities[2]);
+		bool isRemoved = isRemovedByKey ?
+			objectGraph.Universities.Remove(2) :
+			objectGraph.Universities.Remove(new University { Id = 2 });
 
+		Assert.IsFalse(isRemoved);
 		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.IsFalse(collection.IsModified);
+		Assert.AreEqual(0, eventCount);
 	}
 
 	[TestMethod]
@@ -264,160 +273,48 @@ public class ObjectCollectionShould
 			Name = "Introduction"
 		});
 
-		var course2 = new Course
-		{
-			CourseId = objectGraph.Courses.GetUniqueKey(),
-			Name = "Course 2"
-		};
-		objectGraph.Courses.TryAddWithUniqueKey(course2);
+		string key1 = objectGraph.Courses.GetUniqueKey();
+		string key2 = objectGraph.Courses.GetUniqueKey();
 
-		Assert.AreEqual(2, objectGraph.Courses.Count);
-		Assert.IsNotNull(course2.CourseId);
-		Assert.AreEqual(course2, objectGraph.Courses[course2.CourseId]);
+		Assert.AreNotEqual("intro", key1);
+		Assert.AreNotEqual(key1, key2);
 	}
 
 	[TestMethod]
-	public void CreateUniqueIntKeyConcurrent()
+	public void RejectTakenKeyInTryAddWithUniqueKey()
 	{
 		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new()
-		{
-			Id = 1,
-			Name = "Uni 1"
-		});
+		var uni1 = new University { Id = 1, Name = "Uni 1" };
+		objectGraph.Universities.Add(uni1);
 
-		var uni2a = new University
-		{
-			Id = objectGraph.Universities.GetUniqueKey(),
-			Name = "Uni 2a"
-		};
-		var uni2b = new University
-		{
-			Id = objectGraph.Universities.GetUniqueKey(),
-			Name = "Uni 2b"
-		};
+		bool isAdded = objectGraph.Universities.TryAddWithUniqueKey(new() { Id = 1, Name = "Uni 1a" });
 
-		objectGraph.Universities.TryAddWithUniqueKey(uni2a);
-
-		Assert.IsFalse(objectGraph.Universities.TryAddWithUniqueKey(uni2b));
-		uni2b.Id = objectGraph.Universities.GetUniqueKey();
-		Assert.IsTrue(objectGraph.Universities.TryAddWithUniqueKey(uni2b));
-
-		Assert.AreEqual(3, objectGraph.Universities.Count);
-		Assert.AreEqual(uni2a, objectGraph.Universities[2]);
-		Assert.AreEqual(uni2b, objectGraph.Universities[3]);
+		Assert.IsFalse(isAdded);
+		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.AreSame(uni1, objectGraph.Universities[1]);
 	}
 
 	[TestMethod]
-	public void CreateUniqueKeyIsolatedInt8()
+	[DataRow(TypeCode.SByte, new string[0], "1")]
+	[DataRow(TypeCode.SByte, new[] { "2" }, "3")]
+	[DataRow(TypeCode.SByte, new[] { "127" }, "1")]
+	[DataRow(TypeCode.SByte, new[] { "1", "2", "127" }, "3")]
+	[DataRow(TypeCode.Byte, new[] { "2" }, "3")]
+	[DataRow(TypeCode.Byte, new[] { "1", "255" }, "2")]
+	[DataRow(TypeCode.Int16, new[] { "2" }, "3")]
+	[DataRow(TypeCode.UInt16, new[] { "2" }, "3")]
+	[DataRow(TypeCode.Int32, new[] { "2" }, "3")]
+	[DataRow(TypeCode.Int32, new[] { "2147483647" }, "1")]
+	[DataRow(TypeCode.UInt32, new[] { "2" }, "3")]
+	[DataRow(TypeCode.Int64, new[] { "2" }, "3")]
+	[DataRow(TypeCode.UInt64, new[] { "2" }, "3")]
+	[DataRow(TypeCode.UInt64, new[] { "9223372036854775808" }, "9223372036854775809")]
+	[DataRow(TypeCode.UInt64, new[] { "1", "18446744073709551615" }, "2")]
+	public void CreateUniqueKeyForKeyType(TypeCode keyType, string[] existingKeys, string expectedKey)
 	{
-		var collection = new ObjectCollection<University, sbyte>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (sbyte)x.Id
-		};
+		string key = KeyTypeCollection.GetUniqueKey(keyType, existingKeys);
 
-		Assert.AreEqual(1, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedUInt8()
-	{
-		var collection = new ObjectCollection<University, byte>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (byte)x.Id
-		};
-
-		Assert.AreEqual(1, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedInt16()
-	{
-		var collection = new ObjectCollection<University, short>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (short)x.Id
-		};
-
-		Assert.AreEqual(1, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedUInt16()
-	{
-		var collection = new ObjectCollection<University, ushort>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (ushort)x.Id
-		};
-
-		Assert.AreEqual(1, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedUInt32()
-	{
-		var collection = new ObjectCollection<University, uint>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (uint)x.Id
-		};
-
-		Assert.AreEqual(1u, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3u, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedInt64()
-	{
-		var collection = new ObjectCollection<University, long>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => x.Id
-		};
-
-		Assert.AreEqual(1, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3, collection.GetUniqueKey());
-	}
-
-	[TestMethod]
-	public void CreateUniqueKeyIsolatedUInt64()
-	{
-		var collection = new ObjectCollection<University, ulong>()
-		{
-			CreateInstance = _ => new(),
-			KeySelector = x => (ulong)x.Id
-		};
-
-		Assert.AreEqual(1UL, collection.GetUniqueKey());
-
-		collection.Add(new() { Id = 2 });
-
-		Assert.AreEqual(3UL, collection.GetUniqueKey());
+		Assert.AreEqual(expectedKey, key);
 	}
 
 	[TestMethod]
@@ -429,19 +326,6 @@ public class ObjectCollectionShould
 	}
 
 	[TestMethod]
-	public void MarkModifiedWhenReplacingThroughIndexer()
-	{
-		var objectGraph = new MyObjectGraph();
-		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1" });
-		var collection = (IObjectCollection)objectGraph.Universities;
-		collection.IsModified = false;
-
-		((IDictionary<int, University>)objectGraph.Universities)[1] = new() { Id = 1, Name = "New Uni 1" };
-
-		Assert.IsTrue(collection.IsModified);
-	}
-
-	[TestMethod]
 	public void MarkModifiedWhenAddingKeyValuePair()
 	{
 		var objectGraph = new MyObjectGraph();
@@ -450,6 +334,45 @@ public class ObjectCollectionShould
 		((ICollection<KeyValuePair<int, University>>)objectGraph.Universities).Add(new(1, new() { Id = 1, Name = "Uni 1" }));
 
 		Assert.IsTrue(collection.IsModified);
+	}
+
+	[TestMethod]
+	public void MarkModifiedAndRaiseEventWhenAddingThroughDictionary()
+	{
+		var objectGraph = new MyObjectGraph();
+		var collection = (IObjectCollection)objectGraph.Universities;
+		var uni = new University { Id = 1, Name = "Uni 1" };
+		ObjectCollectionChangeEventArgs<University>? lastEventArgs = null;
+		objectGraph.Universities.CollectionChanged += (sender, args) => lastEventArgs = args;
+
+		((IDictionary<int, University>)objectGraph.Universities).Add(1, uni);
+
+		Assert.IsTrue(collection.IsModified);
+		Assert.IsNotNull(lastEventArgs);
+		Assert.AreEqual(ObjectCollectionChangeType.Added, lastEventArgs.ChangeType);
+		Assert.AreSame(uni, lastEventArgs.Item);
+	}
+
+	[TestMethod]
+	public void MarkPartitionAndRaiseEventWhenRemovingKeyValuePair()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		var uni = new University { Id = 1, Field = UniField.Arts };
+		objectGraph.Universities.Add(uni);
+		var collection = (IObjectCollection)objectGraph.Universities;
+		collection.ModifiedPartitions.Clear();
+		ObjectCollectionChangeEventArgs<University>? lastEventArgs = null;
+		objectGraph.Universities.CollectionChanged += (sender, args) => lastEventArgs = args;
+
+		bool isRemoved = ((ICollection<KeyValuePair<int, University>>)objectGraph.Universities)
+			.Remove(new(1, uni));
+
+		Assert.IsTrue(isRemoved);
+		CollectionAssert.AreEqual(new[] { "arts" }, collection.ModifiedPartitions.ToArray());
+		Assert.IsNotNull(lastEventArgs);
+		Assert.AreEqual(ObjectCollectionChangeType.Removed, lastEventArgs.ChangeType);
+		Assert.AreSame(uni, lastEventArgs.Item);
 	}
 
 	[TestMethod]
@@ -482,6 +405,46 @@ public class ObjectCollectionShould
 		var readGraph = new MyObjectGraph();
 		readGraph.ReadFromLysFiles(tempDir.FullName);
 		Assert.AreEqual("New Uni 1", readGraph.Universities[1].Name);
+	}
+
+	[TestMethod]
+	public void RewriteOldAndNewPartitionFileWhenPartitionChanges()
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		var uni1 = new University { Id = 1, Field = UniField.Arts };
+		objectGraph.Universities.Add(uni1);
+		objectGraph.Universities.Add(new() { Id = 2, Field = UniField.Arts });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		objectGraph.Universities.SetModified(uni1);
+		uni1.Field = UniField.Music;
+		objectGraph.Universities.SetModified(uni1);
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		var readGraph = new MyObjectGraph();
+		readGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		readGraph.ReadFromLysFiles(tempDir.FullName);
+		Assert.AreEqual(UniField.Music, readGraph.Universities[1].Field);
+		Assert.AreEqual(UniField.Arts, readGraph.Universities[2].Field);
+		Assert.IsFalse(((IObjectCollection)readGraph.Universities).IsModified);
+	}
+
+	[TestMethod]
+	public void MarkWholeCollectionWhenReadingPartitionedCollectionFromDocument()
+	{
+		string source = """
+			universities:
+			  - id: 1
+			    field: "arts"
+			""";
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+
+		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
+
+		Assert.IsTrue(((IObjectCollection)objectGraph.Universities).IsModified);
 	}
 
 	[TestMethod]

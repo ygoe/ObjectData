@@ -3,6 +3,9 @@ using System.Text.Json.Nodes;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectGraph reads and writes Lys documents and files.
+/// </summary>
 [TestClass]
 public class ObjectGraphLysShould
 {
@@ -20,7 +23,7 @@ public class ObjectGraphLysShould
 
 		Assert.AreEqual(0, objectGraph.Universities.Count);
 		Assert.AreEqual(1, objectGraph.Students.Count);
-		Assert.IsInstanceOfType<Student>(objectGraph.Students[1]);
+		Assert.AreEqual(typeof(Student), objectGraph.Students[1].GetType());
 	}
 
 	[TestMethod]
@@ -40,6 +43,24 @@ public class ObjectGraphLysShould
 		Assert.AreEqual(0, objectGraph.Universities.Count);
 		Assert.AreEqual(1, objectGraph.Students.Count);
 		Assert.IsInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
+	}
+
+	[TestMethod]
+	public void SkipListBeforeTypeName()
+	{
+		string source = """
+			students:
+			  - id: 1
+			    unused:
+			      - 1
+			      - 2
+			    type: "withBirthDate"
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual(typeof(StudentWithBirthDate), objectGraph.Students[1].GetType());
 	}
 
 	[TestMethod]
@@ -186,13 +207,13 @@ public class ObjectGraphLysShould
 		string universities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.lys"));
 		string students = File.ReadAllText(Path.Combine(tempDir.FullName, "students.lys"));
 
-		Assert.IsTrue(universities.Contains("name: \"Uni 1\""));
-		Assert.IsTrue(universities.Contains("name: \"Uni 2\""));
-		Assert.IsTrue(students.Contains("name: \"Student 1\""));
-		Assert.IsTrue(students.Contains("name: \"Student 2\""));
+		Assert.Contains("name: \"Uni 1\"", universities);
+		Assert.Contains("name: \"Uni 2\"", universities);
+		Assert.Contains("name: \"Student 1\"", students);
+		Assert.Contains("name: \"Student 2\"", students);
 
-		Assert.IsFalse(universities.Contains("students:"));
-		Assert.IsFalse(students.Contains("universities:"));
+		Assert.DoesNotContain("students:", universities);
+		Assert.DoesNotContain("universities:", students);
 	}
 
 	[TestMethod]
@@ -226,13 +247,13 @@ public class ObjectGraphLysShould
 		string artsUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.arts.lys"));
 		string businessUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.business.lys"));
 
-		Assert.IsTrue(artsUniversities.Contains("name: \"Uni 1\""));
-		Assert.IsTrue(artsUniversities.Contains("name: \"Uni 2\""));
-		Assert.IsFalse(artsUniversities.Contains("name: \"Uni 3\""));
+		Assert.Contains("name: \"Uni 1\"", artsUniversities);
+		Assert.Contains("name: \"Uni 2\"", artsUniversities);
+		Assert.DoesNotContain("name: \"Uni 3\"", artsUniversities);
 
-		Assert.IsFalse(businessUniversities.Contains("name: \"Uni 1\""));
-		Assert.IsFalse(businessUniversities.Contains("name: \"Uni 2\""));
-		Assert.IsTrue(businessUniversities.Contains("name: \"Uni 3\""));
+		Assert.DoesNotContain("name: \"Uni 1\"", businessUniversities);
+		Assert.DoesNotContain("name: \"Uni 2\"", businessUniversities);
+		Assert.Contains("name: \"Uni 3\"", businessUniversities);
 	}
 
 	[TestMethod]
@@ -347,18 +368,6 @@ public class ObjectGraphLysShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.lys")));
 		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.business.lys")));
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.lys")));
-
-		// Also test remove methods (by key and item)
-		objectGraph.Universities.Remove(1);
-		objectGraph.Universities.Remove(objectGraph.Universities[2]);
-		// Non-existent keys/items have no effect
-		objectGraph.Students.Remove(101);
-		objectGraph.Students.Remove(new Student { Id = 102 });
-		objectGraph.WriteToLysFiles(tempDir.FullName);
-
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.lys")));
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.business.lys")));
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.lys")));
 	}
 
 	[TestMethod]
@@ -415,9 +424,9 @@ public class ObjectGraphLysShould
 
 		string universities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.lys"));
 
-		Assert.IsTrue(universities.Contains("supportedPatterns: \"none\""));
-		Assert.IsTrue(universities.Contains("supportedPatterns: \"single\""));
-		Assert.IsTrue(universities.Contains("supportedPatterns: \"single,triple\""));
+		Assert.Contains("supportedPatterns: \"none\"", universities);
+		Assert.Contains("supportedPatterns: \"single\"", universities);
+		Assert.Contains("supportedPatterns: \"single,triple\"", universities);
 	}
 
 	[TestMethod]
@@ -450,5 +459,63 @@ public class ObjectGraphLysShould
 
 		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
 		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
+	}
+
+	[TestMethod]
+	public void RewritePartitionFileWithoutRemovedItem()
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1", Field = UniField.Arts });
+		objectGraph.Universities.Add(new() { Id = 2, Name = "Uni 2", Field = UniField.Arts });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		objectGraph.Universities.Remove(2);
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		string arts = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.arts.lys"));
+		Assert.Contains("name: \"Uni 1\"", arts);
+		Assert.DoesNotContain("name: \"Uni 2\"", arts);
+	}
+
+	[TestMethod]
+	public void MoveCollectionFileIntoPartitionFiles()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(Path.Combine(tempDir.FullName, "universities.lys"), """
+			universities:
+			  - id: 1
+			    field: "arts"
+			  - id: 2
+			    field: "business"
+			""");
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+
+		objectGraph.ReadFromLysFiles(tempDir.FullName);
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		CollectionAssert.AreEquivalent(
+			new[] { "universities.arts.lys", "universities.business.lys" },
+			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName).ToArray());
+	}
+
+	[TestMethod]
+	[DataRow("line 1\nline 2")]
+	[DataRow("line 1\nline 2\n")]
+	[DataRow("  line 1\n  line 2")]
+	[DataRow("line 1\r\n\r\nline 2")]
+	public void KeepMultiLineStringInFiles(string name)
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Courses.Add(new() { CourseId = "intro", Name = name });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+
+		var readGraph = new MyObjectGraph();
+		readGraph.ReadFromLysFiles(tempDir.FullName);
+
+		Assert.AreEqual(name, readGraph.Courses["intro"].Name);
 	}
 }

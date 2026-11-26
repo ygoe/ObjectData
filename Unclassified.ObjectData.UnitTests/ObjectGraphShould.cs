@@ -1,200 +1,323 @@
-using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows what an ObjectGraph keeps through writing and reading it, in both formats.
+/// </summary>
 [TestClass]
 public class ObjectGraphShould
 {
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
-	public void FullTest(string format)
+	public void KeepScalarProperties(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1", Score = 5 });
+		objectGraph.Universities.Add(new() { Id = 2, Name = null, Score = null });
+		objectGraph.Students.Add(new() { Id = 1, IsActive = true });
+		objectGraph.Students.Add(new() { Id = 2, IsActive = false });
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual("Uni 1", readGraph.Universities[1].Name);
+		Assert.AreEqual(5, readGraph.Universities[1].Score);
+		Assert.IsNull(readGraph.Universities[2].Name);
+		Assert.IsNull(readGraph.Universities[2].Score);
+		Assert.IsTrue(readGraph.Students[1].IsActive);
+		Assert.IsFalse(readGraph.Students[2].IsActive);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepEnumProperties(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1, Field = UniField.Technical });
+		objectGraph.Universities.Add(new()
+		{
+			Id = 2,
+			Field = UniField.Arts,
+			SecondField = UniField.OldLanguages,
+			MoreFields = [UniField.Arts, UniField.Music],
+			MaybeMoreFields = [UniField.Technical, null]
+		});
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual(UniField.Technical, readGraph.Universities[1].Field);
+		Assert.IsNull(readGraph.Universities[1].SecondField);
+		Assert.AreEqual(UniField.Arts, readGraph.Universities[2].Field);
+		Assert.AreEqual(UniField.OldLanguages, readGraph.Universities[2].SecondField);
+		CollectionAssert.AreEqual(new[] { UniField.Arts, UniField.Music }, readGraph.Universities[2].MoreFields);
+		CollectionAssert.AreEqual(
+			new UniField?[] { UniField.Technical, null },
+			readGraph.Universities[2].MaybeMoreFields);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepListsOfScalars(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1, Managers = [] });
+		objectGraph.Universities.Add(new() { Id = 2, Managers = ["Alice", "Bob"] });
+		objectGraph.Students.Add(new() { Id = 1, ExternalIds = [234, 567] });
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.IsEmpty(readGraph.Universities[1].Managers);
+		CollectionAssert.AreEqual(new[] { "Alice", "Bob" }, readGraph.Universities[2].Managers);
+		CollectionAssert.AreEqual(new long[] { 234, 567 }, readGraph.Students[1].ExternalIds);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepForeignModelsThroughSerializerExtensions(string format)
 	{
 		var objectGraph = new MyObjectGraph();
 		objectGraph.Universities.Add(new()
 		{
 			Id = 1,
-			Name = "Uni 1",
-			Field = UniField.Technical,
-			Score = 5,
-			ForeignModel = new()
-			{
-				Value = "ext value"
-			},
-			ForeignModels = [new()
-				{
-					Value = "ext value1"
-				},
-				new()
-				{
-					Value = "ext value2"
-				}],
-			SimpleForeignModel = new()
-			{
-				Value = "simple string"
-			},
-			SimpleForeignModels = [new()
-				{
-					Value = "simple string1"
-				},
-				new()
-				{
-					Value = "simple string2"
-				}]
+			ForeignModel = new() { Value = "ext value" },
+			ForeignModels = [new() { Value = "ext value1" }, new() { Value = "ext value2" }]
 		});
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual("ext value", readGraph.Universities[1].ForeignModel?.Value);
+		CollectionAssert.AreEqual(
+			new[] { "ext value1", "ext value2" },
+			readGraph.Universities[1].ForeignModels.Select(m => m.Value).ToArray());
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepValuesThroughCustomSerializers(string format)
+	{
+		var objectGraph = new MyObjectGraph();
 		objectGraph.Universities.Add(new()
 		{
-			Id = 2,
-			Name = "Uni 2",
-			Field = UniField.Arts,
-			SecondField = UniField.OldLanguages,
-			MoreFields = [UniField.Arts, UniField.Music],
-			MaybeMoreFields = [UniField.Technical, null],
-			Managers = ["Alice", "Bob"]
+			Id = 1,
+			SimpleForeignModel = new() { Value = "simple string" },
+			SimpleForeignModels = [new() { Value = "simple string1" }, new() { Value = "simple string2" }]
 		});
 
-		objectGraph.Students.Add(new Student()
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual("simple string", readGraph.Universities[1].SimpleForeignModel.Value);
+		CollectionAssert.AreEqual(
+			new[] { "simple string1", "simple string2" },
+			readGraph.Universities[1].SimpleForeignModels.Select(m => m.Value).ToArray());
+	}
+
+	[TestMethod]
+	[DataRow("Lys", "simpleForeignModel: \"simple string\"", "- \"alt:simple string1\"")]
+	[DataRow("Json", "\"simpleForeignModel\":\"simple string\"", "[\"alt:simple string1\"]")]
+	public void PreferPropertySerializerOverTypeSerializer(
+		string format,
+		string expectedTypeSerializerText,
+		string expectedPropertySerializerText)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new()
 		{
 			Id = 1,
-			Name = "Stud 1",
-			University = objectGraph.Universities[1],
-			IsActive = true,
-			ExternalIds = [234, 567]
-		});
-		objectGraph.Students.Add(new StudentWithBirthDate()
-		{
-			Id = 2,
-			Name = "Stud 2",
-			BirthDate = new DateOnly(1999, 12, 31),
-			BirthTime = new TimeOnly(1, 2, 3, 4, 5),
-			DateTime = new DateTime(2001, 2, 3, 4, 5, 6),
-			DateTimeOffset = new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.FromHours(7)),
-			Address = new()
-			{
-				Place = "P",
-				Street = "S",
-				PhoneNumbers = ["123", "456"],
-				Emails = [
-					new EmailAddressWithUserId()
-					{
-						Email = "test@example.com",
-						Priority = 10,
-						UserId = "id0"
-					},
-					new EmailAddressWithName()
-					{
-						Email = "test2@example.com",
-						Name = "test2",
-						Priority = -2
-					}]
-			}
+			SimpleForeignModel = new() { Value = "simple string" },
+			SimpleForeignModels = [new() { Value = "simple string1" }]
 		});
 
+		string text = GraphRoundTrip.Write(objectGraph, format);
+
+		Assert.Contains(expectedTypeSerializerText, text);
+		Assert.Contains(expectedPropertySerializerText, text);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepJsonObjectThroughSerializerExtension(string format)
+	{
+		var objectGraph = new MyObjectGraph();
 		objectGraph.Courses.Add(new()
 		{
 			CourseId = "intro",
-			Name = "Introduction",
 			Content = new JsonObject
 			{
 				["title"] = "Introduction",
 				["chapters"] = new JsonArray("Chapter 1", "Chapter 2")
 			}
 		});
-		objectGraph.Courses.Add(new()
+		objectGraph.Courses.Add(new() { CourseId = "adv" });
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual(
+			"""{"title":"Introduction","chapters":["Chapter 1","Chapter 2"]}""",
+			readGraph.Courses["intro"].Content?.ToJsonString());
+		Assert.IsNull(readGraph.Courses["adv"].Content);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepDerivedTypes(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new Student { Id = 1, Name = "Stud 1" });
+		objectGraph.Students.Add(new StudentWithBirthDate { Id = 2, Name = "Stud 2" });
+
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
+
+		Assert.AreEqual(typeof(Student), readGraph.Students[1].GetType());
+		Assert.AreEqual(typeof(StudentWithBirthDate), readGraph.Students[2].GetType());
+		Assert.AreEqual("Stud 2", readGraph.Students[2].Name);
+	}
+
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepDerivedTypesInNestedList(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new()
 		{
-			CourseId = "adv",
-			Name = "Advanced Topics"
+			Id = 1,
+			Address = new()
+			{
+				Emails = [
+					new EmailAddressWithUserId { Email = "test@example.com", Priority = 10, UserId = "id0" },
+					new EmailAddressWithName { Email = "test2@example.com", Priority = -2, Name = "test2" }]
+			}
 		});
 
-		objectGraph.Students.Find(1)!.BestCourse = objectGraph.Courses.Find("intro");
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
-		var stream = new MemoryStream();
-		if (format == "Lys")
-			objectGraph.WriteLys(stream);
-		else if (format == "Json")
-			objectGraph.WriteJson(stream);
+		var emails = readGraph.Students[1].Address!.Emails;
+		Assert.HasCount(2, emails);
+		var email0 = (EmailAddressWithUserId)emails[0];
+		Assert.AreEqual("test@example.com", email0.Email);
+		Assert.AreEqual(10, email0.Priority);
+		Assert.AreEqual("id0", email0.UserId);
+		var email1 = (EmailAddressWithName)emails[1];
+		Assert.AreEqual("test2@example.com", email1.Email);
+		Assert.AreEqual(-2, email1.Priority);
+		Assert.AreEqual("test2", email1.Name);
+	}
 
-		// String variable can be used to extract the Lys content
-		string serializedText = Encoding.UTF8.GetString(stream.ToArray());
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void KeepDatesAndTimes(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new StudentWithBirthDate
+		{
+			Id = 1,
+			BirthDate = new DateOnly(1999, 12, 31),
+			BirthTime = new TimeOnly(1, 2, 3, 4, 5),
+			DateTime = new DateTime(2001, 2, 3, 4, 5, 6),
+			DateTimeOffset = new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.FromHours(7))
+		});
 
-		var objectGraph2 = new MyObjectGraph();
-		if (format == "Lys")
-			objectGraph2.ReadLys(stream.ToArray());
-		else if (format == "Json")
-			objectGraph2.ReadJson(stream.ToArray());
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
-		Assert.AreEqual(2, objectGraph2.Universities.Count);
+		var student = (StudentWithBirthDate)readGraph.Students[1];
+		Assert.AreEqual(new DateOnly(1999, 12, 31), student.BirthDate);
+		Assert.AreEqual(new TimeOnly(1, 2, 3, 4, 5), student.BirthTime);
+		Assert.AreEqual(new DateTime(2001, 2, 3, 4, 5, 6), student.DateTime);
+		Assert.AreEqual(
+			new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.FromHours(7)),
+			student.DateTimeOffset);
+	}
 
-		Assert.AreEqual("Uni 1", objectGraph2.Universities[1].Name);
-		Assert.AreEqual(UniField.Technical, objectGraph2.Universities[1].Field);
-		Assert.AreEqual(null, objectGraph2.Universities[1].SecondField);
-		Assert.AreEqual(5, objectGraph2.Universities[1].Score);
-		Assert.AreEqual(0, objectGraph2.Universities[1].Managers.Length);
-		Assert.AreEqual("ext value", objectGraph2.Universities[1].ForeignModel?.Value);
-		Assert.AreEqual(2, objectGraph2.Universities[1].ForeignModels.Count);
-		Assert.AreEqual("ext value1", objectGraph2.Universities[1].ForeignModels[0].Value);
-		Assert.AreEqual("ext value2", objectGraph2.Universities[1].ForeignModels[1].Value);
-		Assert.AreEqual("simple string", objectGraph2.Universities[1].SimpleForeignModel.Value);
-		Assert.AreEqual(2, objectGraph2.Universities[1].SimpleForeignModels.Count);
-		Assert.AreEqual("simple string1", objectGraph2.Universities[1].SimpleForeignModels[0].Value);
-		Assert.AreEqual("simple string2", objectGraph2.Universities[1].SimpleForeignModels[1].Value);
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void SkipIgnoredProperty(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new()
+		{
+			Id = 1,
+			Address = new() { Street = "S", Place = "P", PhoneNumbers = ["123", "456"] }
+		});
 
-		Assert.AreEqual("Uni 2", objectGraph2.Universities[2].Name);
-		Assert.AreEqual(UniField.Arts, objectGraph2.Universities[2].Field);
-		Assert.AreEqual(UniField.OldLanguages, objectGraph2.Universities[2].SecondField);
-		CollectionAssert.AreEqual(new[] { UniField.Arts, UniField.Music }, objectGraph2.Universities[2].MoreFields);
-		CollectionAssert.AreEqual(new UniField?[] { UniField.Technical, null }, objectGraph2.Universities[2].MaybeMoreFields);
-		Assert.AreEqual(null, objectGraph2.Universities[2].Score);
-		CollectionAssert.AreEqual(new[] { "Alice", "Bob" }, objectGraph2.Universities[2].Managers);
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
-		Assert.AreEqual(2, objectGraph2.Students.Count);
+		var address = readGraph.Students[1].Address!;
+		Assert.AreEqual("S", address.Street);
+		Assert.IsNull(address.Place);
+		CollectionAssert.AreEqual(new[] { "123", "456" }, address.PhoneNumbers);
+	}
 
-		Assert.IsInstanceOfType(objectGraph2.Students[1], typeof(Student));
-		Assert.AreEqual("Stud 1", objectGraph2.Students[1].Name);
-		Assert.AreEqual(objectGraph2.Universities[1], objectGraph2.Students[1].University);
-		Assert.AreEqual(objectGraph2.Courses["intro"], objectGraph2.Students[1].BestCourse);
-		Assert.AreEqual(true, objectGraph2.Students[1].IsActive);
-		Assert.AreEqual(null, objectGraph2.Students[1].Address);
-		Assert.AreEqual(2, objectGraph2.Students[1].ExternalIds.Count);
-		Assert.AreEqual(234, objectGraph2.Students[1].ExternalIds[0]);
-		Assert.AreEqual(567, objectGraph2.Students[1].ExternalIds[1]);
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void ResolveReferences(string format)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1 });
+		objectGraph.Courses.Add(new() { CourseId = "intro" });
+		objectGraph.Students.Add(new()
+		{
+			Id = 1,
+			University = objectGraph.Universities[1],
+			BestCourse = objectGraph.Courses["intro"]
+		});
+		objectGraph.Students.Add(new() { Id = 2 });
 
-		Assert.IsInstanceOfType(objectGraph2.Students[2], typeof(StudentWithBirthDate));
-		Assert.AreEqual("Stud 2", objectGraph2.Students[2].Name);
-		Assert.AreEqual(new DateOnly(1999, 12, 31), ((StudentWithBirthDate)objectGraph2.Students[2]).BirthDate);
-		Assert.AreEqual(new TimeOnly(1, 2, 3, 4, 5), ((StudentWithBirthDate)objectGraph2.Students[2]).BirthTime);
-		Assert.AreEqual(new DateTime(2001, 2, 3, 4, 5, 6), ((StudentWithBirthDate)objectGraph2.Students[2]).DateTime);
-		Assert.AreEqual(new DateTimeOffset(2001, 2, 3, 4, 5, 6, TimeSpan.FromHours(7)), ((StudentWithBirthDate)objectGraph2.Students[2]).DateTimeOffset);
-		Assert.AreEqual(null, objectGraph2.Students[2].University);
-		Assert.AreEqual(null, objectGraph2.Students[2].BestCourse);
-		Assert.AreEqual(false, objectGraph2.Students[2].IsActive);
-		Assert.AreEqual(null, objectGraph2.Students[2].Address?.Place);
-		Assert.AreEqual("S", objectGraph2.Students[2].Address?.Street);
-		Assert.AreEqual(2, objectGraph2.Students[2].Address?.PhoneNumbers.Count);
-		Assert.AreEqual("123", objectGraph2.Students[2].Address?.PhoneNumbers[0]);
-		Assert.AreEqual("456", objectGraph2.Students[2].Address?.PhoneNumbers[1]);
-		Assert.AreEqual(2, objectGraph2.Students[2].Address?.Emails.Count);
-		Assert.IsInstanceOfType(objectGraph2.Students[2].Address?.Emails[0], typeof(EmailAddressWithUserId));
-		Assert.AreEqual("test@example.com", objectGraph2.Students[2].Address?.Emails[0].Email);
-		Assert.AreEqual(10, objectGraph2.Students[2].Address?.Emails[0].Priority);
-		Assert.AreEqual("id0", ((EmailAddressWithUserId)objectGraph2.Students[2].Address!.Emails[0]).UserId);
-		Assert.IsInstanceOfType(objectGraph2.Students[2].Address?.Emails[1], typeof(EmailAddressWithName));
-		Assert.AreEqual("test2@example.com", objectGraph2.Students[2].Address?.Emails[1].Email);
-		Assert.AreEqual("test2", ((EmailAddressWithName)objectGraph2.Students[2].Address!.Emails[1]).Name);
-		Assert.AreEqual(-2, objectGraph2.Students[2].Address?.Emails[1].Priority);
-		Assert.AreEqual("123", objectGraph2.Students[2].Address?.PhoneNumbers[0]);
-		Assert.AreEqual(0, objectGraph2.Students[2].ExternalIds.Count);
+		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
-		Assert.AreEqual(2, objectGraph2.Courses.Count);
+		Assert.AreSame(readGraph.Universities[1], readGraph.Students[1].University);
+		Assert.AreSame(readGraph.Courses["intro"], readGraph.Students[1].BestCourse);
+		Assert.IsNull(readGraph.Students[2].University);
+		Assert.IsNull(readGraph.Students[2].BestCourse);
+	}
 
-		Assert.AreEqual("Introduction", objectGraph2.Courses["intro"].Name);
-		Assert.AreEqual("""{"title":"Introduction","chapters":["Chapter 1","Chapter 2"]}""", objectGraph2.Courses["intro"].Content?.ToJsonString());
+	[TestMethod]
+	[DataRow("Lys")]
+	[DataRow("Json")]
+	public void ResolveReferencesAcrossFiles(string format)
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1 });
+		objectGraph.Students.Add(new() { Id = 1, University = objectGraph.Universities[1] });
+		GraphRoundTrip.WriteToFiles(objectGraph, tempDir.FullName, format);
 
-		Assert.AreEqual("Advanced Topics", objectGraph2.Courses["adv"].Name);
+		var readGraph = GraphRoundTrip.ReadFromFiles(tempDir.FullName, format);
 
-		Assert.AreEqual(objectGraph2.Students[2], objectGraph2.Students.Find(2));
-		Assert.AreEqual(null, objectGraph2.Students.Find(9999));
+		Assert.AreSame(readGraph.Universities[1], readGraph.Students[1].University);
+	}
+
+	[TestMethod]
+	[DataRow("Lys", "students:\n  - id: 1\n    universityId: 99\n", "universityId: 99")]
+	[DataRow("Json", """{"students":[{"id":1,"universityId":99}]}""", "\"universityId\":99")]
+	public void KeepUnresolvedReferenceId(string format, string source, string expectedText)
+	{
+		var objectGraph = GraphRoundTrip.Read(source, format);
+
+		string text = GraphRoundTrip.Write(objectGraph, format);
+
+		Assert.IsNull(objectGraph.Students[1].University);
+		Assert.Contains(expectedText, text);
+	}
+
+	[TestMethod]
+	public void FindItemByKey()
+	{
+		var objectGraph = new MyObjectGraph();
+		var uni = new University { Id = 1 };
+		objectGraph.Universities.Add(uni);
+
+		Assert.AreSame(uni, objectGraph.Find<University>(1));
+		Assert.IsNull(objectGraph.Find<University>(9999));
 	}
 
 	[TestMethod]

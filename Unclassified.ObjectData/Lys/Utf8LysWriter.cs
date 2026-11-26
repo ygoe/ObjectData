@@ -422,8 +422,22 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a date and time value, with its zone unless its kind is
+	/// <see cref="DateTimeKind.Unspecified"/>.
+	/// </summary>
+	/// <remarks>
+	/// A UTC value is written with "Z" and a local value with the offset of the local time zone at
+	/// that time, so it reads back as the same instant.
+	/// </remarks>
 	public void WriteDateTimeValue(DateTime value)
 	{
+		if (value.Kind != DateTimeKind.Unspecified)
+		{
+			WriteDateTimeOffsetValue(new DateTimeOffset(value));
+			return;
+		}
+
 		string timeFormat =
 			value.Ticks % TimeSpan.TicksPerSecond != 0 ? "HH:mm:ss.FFFFFFF" :
 			value.Second > 0 ? "HH:mm:ss" :

@@ -1,7 +1,11 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectCollection rejects invalid items and key requests.
+/// </summary>
 [TestClass]
 public class ObjectCollectionShouldFailTo
 {
@@ -45,8 +49,27 @@ public class ObjectCollectionShouldFailTo
 		};
 
 		objectGraph.Universities.Add(uni1);
+		var collection = (IObjectCollection)objectGraph.Universities;
+		collection.IsModified = false;
+		int eventCount = 0;
+		objectGraph.Universities.CollectionChanged += (sender, args) => eventCount++;
 
 		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.Universities.Add(uni2));
+
+		Assert.AreSame(uni1, objectGraph.Universities[1]);
+		Assert.IsFalse(collection.IsModified);
+		Assert.AreEqual(0, eventCount);
+	}
+
+	[TestMethod]
+	public void CreateUniqueKeyWhenAllKeysAreUsed()
+	{
+		string[] allPositiveKeys = Enumerable.Range(1, sbyte.MaxValue)
+			.Select(k => k.ToString(CultureInfo.InvariantCulture))
+			.ToArray();
+
+		Assert.ThrowsExactly<InvalidOperationException>(
+			() => KeyTypeCollection.GetUniqueKey(TypeCode.SByte, allPositiveKeys));
 	}
 
 	[TestMethod]

@@ -3,6 +3,9 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
 
+/// <summary>
+/// Shows how Utf8LysWriter rejects writes that would produce invalid Lys.
+/// </summary>
 [TestClass]
 public class Utf8LysWriterShouldFailTo
 {
@@ -69,7 +72,7 @@ public class Utf8LysWriterShouldFailTo
 	}
 
 	[TestMethod]
-	public void EndObjectOrStartTooOften()
+	public void EndObjectOrListTooOften()
 	{
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());
@@ -93,6 +96,22 @@ public class Utf8LysWriterShouldFailTo
 	[DataRow(" a")]
 	[DataRow("a\t")]
 	public void WritePropertyNameWithSurroundingWhitespace(string propertyName)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		writer.StartObject();
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(propertyName));
+	}
+
+	[TestMethod]
+	[DataRow("a:b")]
+	[DataRow("a\"b")]
+	[DataRow("a|b")]
+	[DataRow("a#b")]
+	[DataRow("a\nb")]
+	[DataRow("a\rb")]
+	public void WritePropertyNameWithReservedCharacter(string propertyName)
 	{
 		var stream = new MemoryStream();
 		var writer = new Utf8LysWriter(stream, new());

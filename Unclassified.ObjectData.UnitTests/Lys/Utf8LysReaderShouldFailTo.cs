@@ -4,6 +4,9 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
 
+/// <summary>
+/// Shows how Utf8LysReader rejects invalid Lys text and values.
+/// </summary>
 [TestClass]
 public class Utf8LysReaderShouldFailTo
 {
@@ -14,6 +17,37 @@ public class Utf8LysReaderShouldFailTo
 			123
 			""");
 		AssertLysException(() => RunReader(source), "Root level must be an object or a list.", 1, 1);
+	}
+
+	[TestMethod]
+	[DataRow("a: 1\rb: 2", 1, 5)]
+	[DataRow("a: \"x\"\rb: 2", 1, 7)]
+	[DataRow("a:\r\n  b: 1\r", 2, 7)]
+	public void ReadCarriageReturnWithoutLineFeed(
+		string source,
+		int lineNumber,
+		int bytePositionInLine)
+	{
+		AssertLysException(
+			() => RunReader(source),
+			"Invalid line break.",
+			lineNumber, bytePositionInLine);
+	}
+
+	[TestMethod]
+	[DataRow("x: 1\na\"b: 1\n")]
+	[DataRow("x: 1\na|b: 1\n")]
+	public void ReadPropertyNameWithQuoteOrPipe(string source)
+	{
+		AssertLysException(() => RunReader(source), "Objects must have properties.", 2, 1);
+	}
+
+	[TestMethod]
+	public void ReadIndentationTooDeep()
+	{
+		string source = "a:\n" + new string(' ', 64) + "b: 1\n";
+
+		AssertLysException(() => RunReader(source), "Indentation too deep.", 2, 1);
 	}
 
 	[TestMethod]
@@ -386,7 +420,7 @@ public class Utf8LysReaderShouldFailTo
 		}
 		catch (LysException ex)
 		{
-			Assert.IsTrue(ex.Message.StartsWith(message));
+			StringAssert.StartsWith(ex.Message, message);
 			Assert.AreEqual(lineNumber, ex.LineNumber);
 			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 			return;

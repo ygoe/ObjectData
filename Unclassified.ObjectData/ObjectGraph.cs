@@ -24,6 +24,18 @@ public abstract partial class ObjectGraph
 		return default;
 	}
 
+	/// <summary>
+	/// Throws if any collection already holds an item, before reading data into the graph.
+	/// </summary>
+	/// <remarks>
+	/// A failed read leaves the items read so far in the collections.
+	/// </remarks>
+	private void ThrowIfNotEmpty()
+	{
+		if (objectCollections.Values.Any(c => c.Cast<object>().Any()))
+			throw new InvalidOperationException("The object graph already contains items.");
+	}
+
 	private void ResolveReferences()
 	{
 		foreach (var collection in objectCollections.Values)

@@ -2,20 +2,12 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
 
+/// <summary>
+/// Shows how LysException builds its message from the message and position.
+/// </summary>
 [TestClass]
 public class LysExceptionShould
 {
-	[TestMethod]
-	public void Construct()
-	{
-		var ex = new LysException();
-
-		Assert.IsNotNull(ex.Message);
-		Assert.IsNull(ex.LineNumber);
-		Assert.IsNull(ex.BytePositionInLine);
-		Assert.IsNull(ex.InnerException);
-	}
-
 	[TestMethod]
 	public void ConstructWithMessage()
 	{

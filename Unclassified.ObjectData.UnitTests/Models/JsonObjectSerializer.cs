@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Unclassified.ObjectData.Lys;
@@ -70,7 +69,6 @@ internal static class JsonObjectSerializer
 		string propertyName = "";
 		while (reader.Read())
 		{
-			Debug.WriteLine(reader.TokenType);
 			if (reader.TokenType == LysTokenType.PropertyName)
 			{
 				propertyName = reader.GetString()!;
@@ -91,7 +89,6 @@ internal static class JsonObjectSerializer
 				var nodeList = new List<JsonNode?>();
 				while (reader.Read())
 				{
-					Debug.WriteLine(reader.TokenType);
 					if (reader.TokenType == LysTokenType.EndObjectOrList)
 					{
 						break;

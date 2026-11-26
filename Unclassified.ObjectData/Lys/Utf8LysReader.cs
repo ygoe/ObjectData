@@ -40,6 +40,9 @@ public ref struct Utf8LysReader
 
 		public const int MaxDepth = 24;
 
+		// The indentation shares a byte with ListBitMask and FlexBitMask
+		public const int MaxIndentation = 0b00111111;
+
 		private const int ListBitMask = 0b10000000;
 		private const int FlexBitMask = 0b01000000;
 
@@ -139,7 +142,7 @@ public ref struct Utf8LysReader
 		public void SetIndentation(int level, int indentation)
 		{
 			ArgumentOutOfRangeException.ThrowIfLessThan(indentation, 0);
-			ArgumentOutOfRangeException.ThrowIfGreaterThan(indentation, 0b00111111);
+			ArgumentOutOfRangeException.ThrowIfGreaterThan(indentation, MaxIndentation);
 			this[level] = (byte)(indentation | this[level] & (ListBitMask | FlexBitMask));
 		}
 
@@ -311,6 +314,7 @@ public ref struct Utf8LysReader
 	{
 		if (consumed == 0)
 		{
+			ThrowIfBareCarriageReturn();
 			if (ReadUtf8ByteOrderMark())
 			{
 				lineStartIndex = consumed;
@@ -412,7 +416,10 @@ public ref struct Utf8LysReader
 						return SetToken(LysTokenType.NullValue);
 					}
 					if (levels.IsFlex(levelIndex))
+					{
+						ThrowIfIndentationTooDeep(indentation);
 						levels.FixIndentation(levelIndex, indentation);
+					}
 					levelsTerminated = usedLevels - (levelIndex + 1);
 					stateFlags |= StateFlags.SkipLineStart;
 					if (levels.IsList(levelIndex) && !ReadDashSpace())
@@ -450,6 +457,7 @@ public ref struct Utf8LysReader
 							lastReadPropertyNameIndex = -1;
 							return StartObject(lineIndentation);
 						}
+						ThrowIfIndentationTooDeep(lineIndentation);
 						levels.FixIndentation(usedLevels - 1, lineIndentation);
 						if (ReadPropertyName(out int nameEnd))
 						{
@@ -685,6 +693,7 @@ public ref struct Utf8LysReader
 	{
 		if (usedLevels >= LevelsArray.MaxDepth)
 			ThrowError("Nesting too deep.");
+		ThrowIfIndentationTooDeep(indentation);
 		levels.SetIndentation(usedLevels, indentation);
 		levels.SetList(usedLevels, false);
 		levels.SetFlex(usedLevels, flexIndentation);
@@ -696,11 +705,18 @@ public ref struct Utf8LysReader
 	{
 		if (usedLevels >= LevelsArray.MaxDepth)
 			ThrowError("Nesting too deep.");
+		ThrowIfIndentationTooDeep(indentation);
 		levels.SetIndentation(usedLevels, indentation);
 		levels.SetList(usedLevels, true);
 		levels.SetFlex(usedLevels, false);
 		usedLevels++;
 		return SetToken(LysTokenType.StartList);
+	}
+
+	private readonly void ThrowIfIndentationTooDeep(int indentation)
+	{
+		if (indentation > LevelsArray.MaxIndentation)
+			ThrowError("Indentation too deep.");
 	}
 
 	[DoesNotReturn]
@@ -1713,6 +1729,11 @@ public ref struct Utf8LysReader
 	/// <summary>
 	/// Returns the date and time value of the current Lys token.
 	/// </summary>
+	/// <remarks>
+	/// A value with a zone is returned as <see cref="DateTimeKind.Utc"/>, a value without one as
+	/// <see cref="DateTimeKind.Unspecified"/>, so that the result doesn't depend on the local time
+	/// zone.
+	/// </remarks>
 	public readonly DateTime GetDateTime()
 	{
 		if (TokenType != LysTokenType.DateTimeOffsetValue &&
@@ -1720,6 +1741,11 @@ public ref struct Utf8LysReader
 			TokenType != LysTokenType.DateValue)
 			throw new InvalidOperationException($"Expected a date-time or date token, found a {TokenType} token.");
 
+		if (TokenType == LysTokenType.DateTimeOffsetValue)
+		{
+			return ParseValue(static text =>
+				DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).UtcDateTime);
+		}
 		return ParseValue(static text => DateTime.Parse(text, CultureInfo.InvariantCulture));
 	}
 
@@ -1825,14 +1851,45 @@ public ref struct Utf8LysReader
 		int tokenStart = TokenType == LysTokenType.StringValue ?
 			TokenStartIndex - 1 :
 			TokenStartIndex;
-		ReadOnlySpan<byte> beforeToken = source[..tokenStart];
-		int tokenLineStart = beforeToken.LastIndexOf((byte)'\n') + 1;
-		if (tokenLineStart == 0 && source.StartsWith("\uFEFF"u8))   // UTF-8 BOM
-			tokenLineStart = 3;
-		int tokenLineNumber = beforeToken.Count((byte)'\n') + 1;
-		int tokenPosition = tokenStart - tokenLineStart + 1;
+		var (lineNumber, bytePositionInLine) = GetPosition(tokenStart);
 		return inner != null ?
-			new LysException(message, tokenLineNumber, tokenPosition, inner) :
-			new LysException(message, tokenLineNumber, tokenPosition);
+			new LysException(message, lineNumber, bytePositionInLine, inner) :
+			new LysException(message, lineNumber, bytePositionInLine);
+	}
+
+	/// <summary>
+	/// Throws a <see cref="LysException"/> for the first carriage return that isn't followed by a
+	/// line feed.
+	/// </summary>
+	/// <remarks>
+	/// Lys allows only LF and CRLF line breaks. A bare CR would otherwise be read as part of a
+	/// value and reported as a misleading value error.
+	/// </remarks>
+	private readonly void ThrowIfBareCarriageReturn()
+	{
+		int index = source.IndexOf((byte)'\r');
+		while (index != -1)
+		{
+			if (index + 1 >= source.Length || source[index + 1] != '\n')
+			{
+				var (lineNumber, bytePositionInLine) = GetPosition(index);
+				throw new LysException("Invalid line break.", lineNumber, bytePositionInLine);
+			}
+			int nextIndex = source[(index + 1)..].IndexOf((byte)'\r');
+			index = nextIndex != -1 ? index + 1 + nextIndex : -1;
+		}
+	}
+
+	/// <summary>
+	/// Returns the line number and byte position in the line of an index in the source, both
+	/// starting at 1.
+	/// </summary>
+	private readonly (int LineNumber, int BytePositionInLine) GetPosition(int index)
+	{
+		ReadOnlySpan<byte> beforeIndex = source[..index];
+		int lineStart = beforeIndex.LastIndexOf((byte)'\n') + 1;
+		if (lineStart == 0 && source.StartsWith("\uFEFF"u8))   // UTF-8 BOM
+			lineStart = 3;
+		return (beforeIndex.Count((byte)'\n') + 1, index - lineStart + 1);
 	}
 }

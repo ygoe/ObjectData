@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests;
 
@@ -11,6 +12,9 @@ public class SerializedNamesShould
 {
 	private const string MeasurementJson =
 		"""{"co2":1.5,"httpServer":"a","gas":"tvoc","gases":"co2,tvoc"}""";
+
+	private const string MeasurementLys =
+		"co2: 1.5\nhttpServer: \"a\"\ngas: \"tvoc\"\ngases: \"co2,tvoc\"\n";
 
 	[TestMethod]
 	public void WriteAcronymsInCamelCase()
@@ -43,6 +47,42 @@ public class SerializedNamesShould
 		reader.Read();
 
 		((IJsonSerializableObject)measurement).Deserialize(ref reader);
+
+		Assert.AreEqual(1.5, measurement.CO2);
+		Assert.AreEqual("a", measurement.HTTPServer);
+		Assert.AreEqual(Gas.TVOC, measurement.Gas);
+		Assert.AreEqual(Gases.CO2 | Gases.TVOC, measurement.Gases);
+	}
+
+	[TestMethod]
+	public void WriteAcronymsInCamelCaseInLys()
+	{
+		var measurement = new Measurement
+		{
+			CO2 = 1.5,
+			HTTPServer = "a",
+			Gas = Gas.TVOC,
+			Gases = Gases.CO2 | Gases.TVOC
+		};
+		using var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new() { NewLine = "\n" });
+
+		writer.StartObject();
+		((ILysSerializableObject)measurement).Serialize(writer);
+		writer.EndObjectOrList();
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+
+		Assert.AreEqual(MeasurementLys, lys);
+	}
+
+	[TestMethod]
+	public void ReadAcronymsInCamelCaseInLys()
+	{
+		var measurement = new Measurement();
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(MeasurementLys), new LysReaderOptions());
+		reader.Read();
+
+		((ILysSerializableObject)measurement).Deserialize(ref reader);
 
 		Assert.AreEqual(1.5, measurement.CO2);
 		Assert.AreEqual("a", measurement.HTTPServer);

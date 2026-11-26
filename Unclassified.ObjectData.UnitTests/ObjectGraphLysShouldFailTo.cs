@@ -3,6 +3,9 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectGraph rejects invalid Lys documents and files.
+/// </summary>
 [TestClass]
 public class ObjectGraphLysShouldFailTo
 {
@@ -54,6 +57,56 @@ public class ObjectGraphLysShouldFailTo
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			message,
 			3, bytePositionInLine);
+	}
+
+	[TestMethod]
+	[DataRow("1.5", "Invalid Int32 value 1.5.")]
+	[DataRow("3000000000", "Value 3000000000 is out of range for Int32.")]
+	public void ReadInvalidKey(string key, string message)
+	{
+		string source = $"""
+			universities:
+			  - id: {key}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertLysException(
+			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
+			message,
+			2, 9);
+	}
+
+	[TestMethod]
+	public void ReadDuplicateKey()
+	{
+		string source = """
+			universities:
+			  - id: 1
+			  - id: 1
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertLysException(
+			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
+			"Duplicate key 1 in collection \"universities\".",
+			3, 5);
+	}
+
+	[TestMethod]
+	public void ReadObjectAsTypeName()
+	{
+		string source = """
+			students:
+			  - id: 1
+			    type:
+			      a: 1
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertLysException(
+			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
+			"Unexpected Lys token StartObject for derived object type, expecting StringValue.",
+			4, 1);
 	}
 
 	[TestMethod]
@@ -143,7 +196,7 @@ public class ObjectGraphLysShouldFailTo
 		}
 		catch (LysException ex)
 		{
-			Assert.IsTrue(ex.Message.StartsWith(message));
+			StringAssert.StartsWith(ex.Message, message);
 			Assert.AreEqual(lineNumber, ex.LineNumber);
 			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 			return;

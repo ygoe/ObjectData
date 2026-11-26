@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectGraph rejects invalid JSON documents and files.
+/// </summary>
 [TestClass]
 public class ObjectGraphJsonShouldFailTo
 {
@@ -129,6 +132,36 @@ public class ObjectGraphJsonShouldFailTo
 			"Invalid collection name \"students\" in file ");
 	}
 
+	[TestMethod]
+	public void ReadEmptySource()
+	{
+		var objectGraph = new MyObjectGraph();
+
+		Assert.Throws<JsonException>(() => objectGraph.ReadJson([]));
+	}
+
+	[TestMethod]
+	public void ReadDuplicateKey()
+	{
+		string source = """{"universities":[{"id":1},{"id":1}]}""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertJsonException(
+			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
+			"Duplicate key 1 in collection \"universities\".");
+	}
+
+	[TestMethod]
+	public void ReadObjectAsTypeName()
+	{
+		string source = """{"students":[{"id":1,"type":{"a":1}}]}""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertJsonException(
+			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
+			"Unexpected JSON token StartObject for derived object type, expecting String.");
+	}
+
 	private static void AssertJsonException(Action action, string message)
 	{
 		try
@@ -137,7 +170,7 @@ public class ObjectGraphJsonShouldFailTo
 		}
 		catch (JsonException ex)
 		{
-			Assert.IsTrue(ex.Message.StartsWith(message));
+			Assert.StartsWith(message, ex.Message);
 			return;
 		}
 		catch (Exception ex)

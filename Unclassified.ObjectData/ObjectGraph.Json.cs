@@ -40,6 +40,10 @@ public abstract partial class ObjectGraph
 
 	public void ReadJson(ReadOnlySpan<byte> source)
 	{
+		// ReadFromJsonFiles reads each file through this method and checks the graph once itself
+		if (readCollectionName == null)
+			ThrowIfNotEmpty();
+
 		var reader = new Utf8JsonReader(source, new() { CommentHandling = JsonCommentHandling.Skip });
 		if (!reader.Read())
 			return;
@@ -67,6 +71,7 @@ public abstract partial class ObjectGraph
 
 	public void ReadFromJsonFiles(string directoryPath)
 	{
+		ThrowIfNotEmpty();
 		foreach (var collection in objectCollections.Values)
 		{
 			if (collection.HasPartitioning)

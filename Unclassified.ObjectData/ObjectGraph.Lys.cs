@@ -38,6 +38,10 @@ public abstract partial class ObjectGraph
 
 	public void ReadLys(ReadOnlySpan<byte> source)
 	{
+		// ReadFromLysFiles reads each file through this method and checks the graph once itself
+		if (readCollectionName == null)
+			ThrowIfNotEmpty();
+
 		var reader = new Utf8LysReader(source, new() { SkipComments = true });
 		if (!reader.Read())
 			return;
@@ -65,6 +69,7 @@ public abstract partial class ObjectGraph
 
 	public void ReadFromLysFiles(string directoryPath)
 	{
+		ThrowIfNotEmpty();
 		foreach (var collection in objectCollections.Values)
 		{
 			if (collection.HasPartitioning)

@@ -13,8 +13,14 @@ public partial class MyObjectGraph : ObjectGraph
 
 	public ObjectCollection<Course, string> Courses { get; }
 
+	/// <summary>
+	/// Indicates whether the generated constructor has called <see cref="Initialize"/>.
+	/// </summary>
+	public bool IsInitialized { get; private set; }
+
 	private void Initialize()
 	{
+		IsInitialized = true;
 	}
 }
 
@@ -91,18 +97,6 @@ public partial class Student
 	public Address? Address { get; set; }
 
 	public List<long> ExternalIds { get; set; } = [];
-
-	// TODO: Remove after testing
-	internal static SerializationInfo<Course> SerializationInfo2 { get; } = new()
-	{
-		HasDerivedTypes = false,
-		CreateInstance = typeName => new(),
-		KeyField = "courseId",
-		ReferenceFields =
-		{
-			{ "university", typeof(University) }
-		}
-	};
 }
 
 [GenerateLysSerialization, GenerateJsonSerialization, SerializationTypeName("withBirthDate")]
@@ -156,7 +150,7 @@ public partial class EmailAddressWithUserId : EmailAddress
 	public string? UserId { get; set; }
 }
 
-[GenerateJsonSerialization]
+[GenerateLysSerialization, GenerateJsonSerialization]
 public partial class Measurement
 {
 	public double CO2 { get; set; }

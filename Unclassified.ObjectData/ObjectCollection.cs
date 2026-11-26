@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Unclassified.ObjectData.Lys;
@@ -83,9 +84,20 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	public Func<TObject, string>? PartitionSelector { get; set; }
 
+	/// <summary>
+	/// Returns a key that no item in the collection uses yet.
+	/// </summary>
+	/// <remarks>
+	/// A numeric key is the highest key plus 1. If the highest key is the maximum of the key type,
+	/// it is the lowest unused key from 1 instead. A string key is a new GUID.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   All positive values of the key type are used.
+	/// </exception>
 	public TKey GetUniqueKey()
 	{
-		switch (Type.GetTypeCode(typeof(TKey)))
+		TypeCode typeCode = Type.GetTypeCode(typeof(TKey));
+		switch (typeCode)
 		{
 			case TypeCode.SByte:
 			case TypeCode.Byte:
@@ -94,13 +106,10 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 			case TypeCode.Int32:
 			case TypeCode.UInt32:
 			case TypeCode.Int64:
-				if (Count == 0)
-					return (TKey)Convert.ChangeType(1, typeof(TKey));
-				return (TKey)Convert.ChangeType(Convert.ToInt64(Keys.Max()) + 1, typeof(TKey));
+				long key = GetUniqueInt64Key(GetMaxValue(typeCode));
+				return (TKey)Convert.ChangeType(key, typeof(TKey));
 			case TypeCode.UInt64:
-				if (Count == 0)
-					return (TKey)Convert.ChangeType(1, typeof(TKey));
-				return (TKey)Convert.ChangeType(Convert.ToUInt64(Keys.Max()) + 1, typeof(TKey));
+				return (TKey)Convert.ChangeType(GetUniqueUInt64Key(), typeof(TKey));
 			case TypeCode.String:
 				return (TKey)(object)Guid.NewGuid().ToString();
 			default:
@@ -175,6 +184,8 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	void IObjectCollection.ReadObject(ref Utf8LysReader reader, string? readPartition)
 	{
+		int startLineNumber = reader.LineNumber;
+		int startBytePosition = reader.BytePositionInLine;
 		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
 		TObject item;
 		try
@@ -188,6 +199,13 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		if (item is not ILysSerializableObject serializableObject)
 			throw new InvalidOperationException("The object type does not implement ILysSerializableObject.");
 		serializableObject.Deserialize(ref reader);
+		if (objects.ContainsKey(KeySelector(item)))
+		{
+			throw new LysException(
+				GetDuplicateKeyMessage(item),
+				startLineNumber,
+				startBytePosition);
+		}
 		AddInternal(item);
 
 		if (PartitionSelector != null &&
@@ -226,6 +244,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	void IObjectCollection.ReadObject(ref Utf8JsonReader reader, string? readPartition)
 	{
+		long startBytesConsumed = reader.BytesConsumed;
 		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
 		TObject item;
 		try
@@ -240,6 +259,8 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		if (item is not IJsonSerializableObject serializableObject)
 			throw new InvalidOperationException("The object type does not implement IJsonSerializableObject.");
 		serializableObject.Deserialize(ref reader);
+		if (objects.ContainsKey(KeySelector(item)))
+			throw new JsonException(GetDuplicateKeyMessage(item), null, 0, startBytesConsumed);
 		AddInternal(item);
 
 		if (PartitionSelector != null &&
@@ -288,6 +309,58 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		if (!key.Equals(KeySelector(item)))
 			throw new ArgumentException("The key does not match the key of the item.", nameof(key));
 	}
+
+	private static long GetMaxValue(TypeCode typeCode) =>
+		typeCode switch
+		{
+			TypeCode.SByte => sbyte.MaxValue,
+			TypeCode.Byte => byte.MaxValue,
+			TypeCode.Int16 => short.MaxValue,
+			TypeCode.UInt16 => ushort.MaxValue,
+			TypeCode.Int32 => int.MaxValue,
+			TypeCode.UInt32 => uint.MaxValue,
+			TypeCode.Int64 => long.MaxValue,
+			_ => throw new UnreachableException()
+		};
+
+	private long GetUniqueInt64Key(long maxValue)
+	{
+		if (Count == 0)
+			return 1;
+		long highestKey = Convert.ToInt64(Keys.Max());
+		if (highestKey < maxValue)
+			return highestKey + 1;
+
+		// Among the values 1 to Count + 1, at least one is unused
+		var usedKeys = Keys.Select(k => Convert.ToInt64(k)).ToHashSet();
+		for (long key = 1; key <= Math.Min(maxValue, Count + 1L); key++)
+		{
+			if (!usedKeys.Contains(key))
+				return key;
+		}
+		throw new InvalidOperationException("No unique key available.");
+	}
+
+	private ulong GetUniqueUInt64Key()
+	{
+		if (Count == 0)
+			return 1;
+		ulong highestKey = Convert.ToUInt64(Keys.Max());
+		if (highestKey < ulong.MaxValue)
+			return highestKey + 1;
+
+		// Among the values 1 to Count + 1, at least one is unused
+		var usedKeys = Keys.Select(k => Convert.ToUInt64(k)).ToHashSet();
+		for (ulong key = 1; key <= (ulong)Count + 1; key++)
+		{
+			if (!usedKeys.Contains(key))
+				return key;
+		}
+		throw new UnreachableException();
+	}
+
+	private string GetDuplicateKeyMessage(TObject item) =>
+		$"Duplicate key {KeySelector(item)} in collection \"{Name}\".";
 
 	private void RaiseCollectionChanged(ObjectCollectionChangeType changeType, TObject? item = null)
 	{

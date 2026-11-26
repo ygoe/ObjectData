@@ -5,6 +5,9 @@ using System.Text.Json.Nodes;
 
 namespace Unclassified.ObjectData.UnitTests;
 
+/// <summary>
+/// Shows how ObjectGraph reads and writes Json documents and files.
+/// </summary>
 [TestClass]
 public class ObjectGraphJsonShould
 {
@@ -25,7 +28,7 @@ public class ObjectGraphJsonShould
 
 		Assert.AreEqual(0, objectGraph.Universities.Count);
 		Assert.AreEqual(1, objectGraph.Students.Count);
-		Assert.IsInstanceOfType<Student>(objectGraph.Students[1]);
+		Assert.AreEqual(typeof(Student), objectGraph.Students[1].GetType());
 	}
 
 	[TestMethod]
@@ -52,7 +55,26 @@ public class ObjectGraphJsonShould
 	}
 
 	[TestMethod]
-	public void ReadEmptySource()
+	public void SkipListBeforeTypeName()
+	{
+		string source = """
+			{
+			  "students": [{
+			    "id": 1,
+			    "unused": [1, 2],
+			    "type": "withBirthDate"
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual(typeof(StudentWithBirthDate), objectGraph.Students[1].GetType());
+	}
+
+	[TestMethod]
+	public void ReadEmptyObject()
 	{
 		var objectGraph2 = new MyObjectGraph();
 		objectGraph2.ReadJson(Encoding.UTF8.GetBytes("{}"));
@@ -212,13 +234,13 @@ public class ObjectGraphJsonShould
 		string universities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.json"));
 		string students = File.ReadAllText(Path.Combine(tempDir.FullName, "students.json"));
 
-		Assert.IsTrue(universities.Contains("\"name\":\"Uni 1\""));
-		Assert.IsTrue(universities.Contains("\"name\":\"Uni 2\""));
-		Assert.IsTrue(students.Contains("\"name\":\"Student 1\""));
-		Assert.IsTrue(students.Contains("\"name\":\"Student 2\""));
+		Assert.Contains("\"name\":\"Uni 1\"", universities);
+		Assert.Contains("\"name\":\"Uni 2\"", universities);
+		Assert.Contains("\"name\":\"Student 1\"", students);
+		Assert.Contains("\"name\":\"Student 2\"", students);
 
-		Assert.IsFalse(universities.Contains("\"students:\""));
-		Assert.IsFalse(students.Contains("\"universities:\""));
+		Assert.DoesNotContain("\"students\":", universities);
+		Assert.DoesNotContain("\"universities\":", students);
 	}
 
 	[TestMethod]
@@ -252,13 +274,13 @@ public class ObjectGraphJsonShould
 		string artsUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.arts.json"));
 		string businessUniversities = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.business.json"));
 
-		Assert.IsTrue(artsUniversities.Contains("\"name\":\"Uni 1\""));
-		Assert.IsTrue(artsUniversities.Contains("\"name\":\"Uni 2\""));
-		Assert.IsFalse(artsUniversities.Contains("\"name\":\"Uni 3\""));
+		Assert.Contains("\"name\":\"Uni 1\"", artsUniversities);
+		Assert.Contains("\"name\":\"Uni 2\"", artsUniversities);
+		Assert.DoesNotContain("\"name\":\"Uni 3\"", artsUniversities);
 
-		Assert.IsFalse(businessUniversities.Contains("\"name\":\"Uni 1\""));
-		Assert.IsFalse(businessUniversities.Contains("\"name\":\"Uni 2\""));
-		Assert.IsTrue(businessUniversities.Contains("\"name\":\"Uni 3\""));
+		Assert.DoesNotContain("\"name\":\"Uni 1\"", businessUniversities);
+		Assert.DoesNotContain("\"name\":\"Uni 2\"", businessUniversities);
+		Assert.Contains("\"name\":\"Uni 3\"", businessUniversities);
 	}
 
 	[TestMethod]
@@ -373,18 +395,6 @@ public class ObjectGraphJsonShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
 		Assert.IsTrue(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
-
-		// Also test remove methods (by key and item)
-		objectGraph.Universities.Remove(1);
-		objectGraph.Universities.Remove(objectGraph.Universities[2]);
-		// Non-existent keys/items have no effect
-		objectGraph.Students.Remove(101);
-		objectGraph.Students.Remove(new Student { Id = 102 });
-		objectGraph.WriteToJsonFiles(tempDir.FullName);
-
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.arts.json")));
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.business.json")));
-		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
 	}
 
 	[TestMethod]
@@ -495,5 +505,58 @@ public class ObjectGraphJsonShould
 
 		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
 		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
+	}
+
+	[TestMethod]
+	public void RewritePartitionFileWithoutRemovedItem()
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1", Field = UniField.Arts });
+		objectGraph.Universities.Add(new() { Id = 2, Name = "Uni 2", Field = UniField.Arts });
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		objectGraph.Universities.Remove(2);
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		string arts = File.ReadAllText(Path.Combine(tempDir.FullName, "universities.arts.json"));
+		Assert.Contains("\"name\":\"Uni 1\"", arts);
+		Assert.DoesNotContain("\"name\":\"Uni 2\"", arts);
+	}
+
+	[TestMethod]
+	public void MoveCollectionFileIntoPartitionFiles()
+	{
+		using var tempDir = new TempDirectory();
+		File.WriteAllText(
+			Path.Combine(tempDir.FullName, "universities.json"),
+			"""{"universities":[{"id":1,"field":"arts"},{"id":2,"field":"business"}]}""");
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+
+		objectGraph.ReadFromJsonFiles(tempDir.FullName);
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+
+		CollectionAssert.AreEquivalent(
+			new[] { "universities.arts.json", "universities.business.json" },
+			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName).ToArray());
+	}
+
+	[TestMethod]
+	public void WriteSingleCollectionAsArray()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.Add(new() { Id = 1, Name = "Uni 1" });
+		objectGraph.Students.Add(new() { Id = 7 });
+		using var stream = new MemoryStream();
+
+		objectGraph.WriteJson(stream, "universities");
+
+		using var document = JsonDocument.Parse(stream.ToArray());
+		Assert.AreEqual(JsonValueKind.Array, document.RootElement.ValueKind);
+		Assert.AreEqual(1, document.RootElement.GetArrayLength());
+		Assert.AreEqual(1, document.RootElement[0].GetProperty("id").GetInt32());
+		Assert.AreEqual("Uni 1", document.RootElement[0].GetProperty("name").GetString());
 	}
 }

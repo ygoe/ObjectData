@@ -19,7 +19,7 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 
 - **Unclassified.ObjectData** (net9.0, AOT-compatible): the runtime. It holds `ObjectGraph`, `ObjectCollection<TObject, TKey>`, the attributes, the serialization interfaces and the Lys reader/writer.
 - **Unclassified.ObjectData.Generators** (netstandard2.0, Roslyn `IIncrementalGenerator`s): it generates the code for user types. It must stay netstandard2.0 (polyfills are in `Util/NetStandardCompatibility.cs`). Generator models must be value-equatable for incremental caching, so use records and `EquatableList<T>`, not plain lists or symbols.
-- **Unclassified.ObjectData.UnitTests**: it references the generator as an analyzer (`OutputItemType="Analyzer"`). `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
+- **Unclassified.ObjectData.UnitTests**: it references the generator as an analyzer (`OutputItemType="Analyzer"`) and as an assembly, so that `TestSupport/GeneratorRunner` can run the generators on a source string to test what they reject. `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
 
 ## Architecture
 
@@ -33,10 +33,10 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 **Serialization conventions:**
 - Property names, collection names and enum values are written in camelCase. Acronym handling: `HTTPServer` becomes `httpServer` and `CO2` becomes `co2`. Flags enums become comma-separated values.
 - Polymorphism: derived classes get a discriminator with `[SerializationTypeName("...")]`. It is written as the `type` property (`ObjectGraph.TypeNameProperty`), which reserves the property name `Type` on such classes. On read, `ObjectGraph.ReadTypeName` scans ahead on a *copy* of the reader (a struct passed by value) to find the type before the instance is created.
-- `[SerializeId]` on a reference property writes `<name>Id` with the target's key. The class then implements `IResolvableObject`, and `ObjectGraph.ResolveReferences()` resolves the IDs after all collections have been read. `[SerializeIgnore]` skips a property.
+- `[SerializeId]` on a reference property writes `<name>Id` with the target's key. The class then implements `IResolvableObject`, and `ObjectGraph.ResolveReferences()` resolves the IDs after all collections have been read. An ID without a target leaves the property null but is kept and written again while the property stays null. `[SerializeIgnore]` skips a property.
 - Custom value conversion: a static class marked `[SerializerFor<T>]` with `Serialize`/`Deserialize` methods applies to every property of type `T`. `[SerializeWith<TSerializer>]` on a single property overrides it.
 
-**Persistence:** `ObjectGraph` is split into partial files per format (`ObjectGraph.Lys.cs`, `ObjectGraph.Json.cs`) with mirrored APIs: `ReadLys`/`WriteLys` for a single document, and `ReadFromLysFiles`/`WriteToLysFiles` (and the JSON equivalents) for a directory with one file per collection (`<collection>.lys`). A collection with a `PartitionSelector` writes one file per partition (`<collection>.<partition>.lys`). Files for empty partitions are deleted.
+**Persistence:** The read methods require an empty graph and throw otherwise; a read that fails keeps the items read so far. `ObjectGraph` is split into partial files per format (`ObjectGraph.Lys.cs`, `ObjectGraph.Json.cs`) with mirrored APIs: `ReadLys`/`WriteLys` for a single document, and `ReadFromLysFiles`/`WriteToLysFiles` (and the JSON equivalents) for a directory with one file per collection (`<collection>.lys`). A collection with a `PartitionSelector` writes one file per partition (`<collection>.<partition>.lys`). Files for empty partitions are deleted.
 
 **Change tracking:** `ObjectCollection` tracks `IsModified` (whole collection) and `ModifiedPartitions` so that `WriteTo…Files` rewrites only the changed files. A change that isn't tracked is silently lost on the next write.
 - *Automatic:* adding, removing, replacing or clearing items through any `ObjectCollection` method or interface member marks the item's partition, or the whole collection if it isn't partitioned.
@@ -47,7 +47,7 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 
 ## Lys format
 
-Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the deviations are listed in `docs/lys-vs-yaml.md`). Strings are always double-quoted (or `|` raw multi-line strings), booleans are `yes`/`no`, and there is no flow syntax, no anchors and no tags. Dates and times are unquoted ISO 8601.
+Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the deviations are listed in `docs/lys-vs-yaml.md`). Strings are always double-quoted (or `|` raw multi-line strings), booleans are `yes`/`no`, and there is no flow syntax, no anchors and no tags. Dates and times are unquoted ISO 8601. A UTC or local `DateTime` is written with its zone (`Z` for UTC), and `GetDateTime` returns a value with a zone as UTC and one without as `Unspecified`.
 - `Lys/Utf8LysReader.cs` is a hand-written, indentation-driven state machine, modelled on `Utf8JsonReader` (a ref struct, `Read()`, `TokenType`, `SkipCurrentLevel()`). The algorithm is documented in `docs/lys-parser.txt`. Reader errors throw `LysException` with line and byte position.
 - `docs/syntax.lys` is the annotated syntax reference and `docs/lys-vs-yaml.md` lists the restrictions.
 

@@ -4,6 +4,9 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
 
+/// <summary>
+/// Shows the tokens and values that Utf8LysReader reads from Lys text.
+/// </summary>
 [TestClass]
 public class Utf8LysReaderShould
 {
@@ -452,6 +455,28 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadRawStringAsListItem()
+	{
+		string source = ToCrLf("""
+			- |
+			  Line 1
+			  Line 2
+			- 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartList, null),
+			(4, 1, LysTokenType.RawStringValue, "Line 1\r\nLine 2"),
+			(4, 1, LysTokenType.NumberValue, "2"),
+			(4, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
 	public void ReadInteger()
 	{
 		string source = ToCrLf("""
@@ -512,34 +537,14 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void ReadDateTimeCrLf()
-	{
-		string source = ToCrLf("""
-			key: 2024-06-30T12:34:56.123456
-			unused: null
-			""");
-		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
-		[
-			(1, 1, LysTokenType.StartObject, null),
-			(1, 1, LysTokenType.PropertyName, "key"),
-			(2, 1, LysTokenType.DateTimeValue, "2024-06-30T12:34:56.123456"),
-			(2, 1, LysTokenType.PropertyName, "unused"),
-			(2, 1, LysTokenType.NullValue, null),
-			(2, 0, LysTokenType.EndObjectOrList, null),
-		];
-
-		var tokens = RunReader(source);
-
-		CollectionAssert.AreEqual(expectedTokens, tokens);
-	}
-
-	[TestMethod]
-	public void ReadDateTimeLf()
+	[DataRow("\r\n")]
+	[DataRow("\n")]
+	public void ReadDateTime(string lineBreak)
 	{
 		string source = ToLf("""
 			key: 2024-06-30T12:34:56.123456
 			unused: null
-			""");
+			""").Replace("\n", lineBreak);
 		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
 		[
 			(1, 1, LysTokenType.StartObject, null),
@@ -631,6 +636,7 @@ public class Utf8LysReaderShould
 		string source = ToCrLf("""
 			key1: 12:34:56
 			key2: 12:34:56.123456
+			key3: 12:34
 			""");
 		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
 		[
@@ -638,8 +644,10 @@ public class Utf8LysReaderShould
 			(1, 1, LysTokenType.PropertyName, "key1"),
 			(2, 1, LysTokenType.TimeValue, "12:34:56.000000"),
 			(2, 1, LysTokenType.PropertyName, "key2"),
-			(2, 1, LysTokenType.TimeValue, "12:34:56.123456"),
-			(2, 0, LysTokenType.EndObjectOrList, null),
+			(3, 1, LysTokenType.TimeValue, "12:34:56.123456"),
+			(3, 1, LysTokenType.PropertyName, "key3"),
+			(3, 1, LysTokenType.TimeValue, "12:34:00.000000"),
+			(3, 0, LysTokenType.EndObjectOrList, null),
 		];
 
 		var tokens = RunReader(source);
@@ -690,11 +698,13 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void ReadNullWithTrailingSpace()
+	[DataRow(" ")]
+	[DataRow("\t")]
+	public void ReadNullWithTrailingWhitespace(string whitespace)
 	{
 		string source = ToCrLf("""
 			key: null
-			""" + " ");
+			""") + whitespace;
 		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
 		[
 			(1, 1, LysTokenType.StartObject, null),
@@ -709,30 +719,11 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void ReadNullWithTrailingNewLineLf()
+	[DataRow("\r\n")]
+	[DataRow("\n")]
+	public void ReadNullWithTrailingNewLine(string lineBreak)
 	{
-		string source = ToLf("""
-			key: null
-			""" + "\n");
-		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
-		[
-			(1, 1, LysTokenType.StartObject, null),
-			(1, 1, LysTokenType.PropertyName, "key"),
-			(1, 1, LysTokenType.NullValue, null),
-			(2, 0, LysTokenType.EndObjectOrList, null),
-		];
-
-		var tokens = RunReader(source);
-
-		CollectionAssert.AreEqual(expectedTokens, tokens);
-	}
-
-	[TestMethod]
-	public void ReadNullWithTrailingNewLine()
-	{
-		string source = ToCrLf("""
-			key: null
-			""" + "\n");
+		string source = "key: null" + lineBreak;
 		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
 		[
 			(1, 1, LysTokenType.StartObject, null),
@@ -758,25 +749,6 @@ public class Utf8LysReaderShould
 			(1, 1, LysTokenType.PropertyName, "key"),
 			(1, 1, LysTokenType.NullValue, null),
 			(2, 0, LysTokenType.EndObjectOrList, null),
-		];
-
-		var tokens = RunReader(source);
-
-		CollectionAssert.AreEqual(expectedTokens, tokens);
-	}
-
-	[TestMethod]
-	public void ReadNullWithTrailingTab()
-	{
-		string source = ToCrLf("""
-			key: null
-			""" + "\t");
-		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
-		[
-			(1, 1, LysTokenType.StartObject, null),
-			(1, 1, LysTokenType.PropertyName, "key"),
-			(1, 1, LysTokenType.NullValue, null),
-			(1, 0, LysTokenType.EndObjectOrList, null),
 		];
 
 		var tokens = RunReader(source);
@@ -1295,7 +1267,7 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void ReadObjectInListInObject2()
+	public void ReadImplicitNullAfterListOfObjectsAtEndOfFile()
 	{
 		string source = ToCrLf("""
 			universities:
@@ -1367,47 +1339,30 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadMaxIndentation()
+	{
+		string source = "a:\n" + new string(' ', 63) + "b: 1\n";
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.Contains(tokens, (2, 2, LysTokenType.PropertyName, (string?)"b"));
+	}
+
+	[TestMethod]
 	public void ReadListMaxDepth()
 	{
-		string source = ToCrLf("""
-			- - - - - - - - - - - - - - - - 123
-			""");
-		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
-		[
-			(1, 1, LysTokenType.StartList, null),
-			(1, 2, LysTokenType.StartList, null),
-			(1, 3, LysTokenType.StartList, null),
-			(1, 4, LysTokenType.StartList, null),
-			(1, 5, LysTokenType.StartList, null),
-			(1, 6, LysTokenType.StartList, null),
-			(1, 7, LysTokenType.StartList, null),
-			(1, 8, LysTokenType.StartList, null),
-			(1, 9, LysTokenType.StartList, null),
-			(1, 10, LysTokenType.StartList, null),
-			(1, 11, LysTokenType.StartList, null),
-			(1, 12, LysTokenType.StartList, null),
-			(1, 13, LysTokenType.StartList, null),
-			(1, 14, LysTokenType.StartList, null),
-			(1, 15, LysTokenType.StartList, null),
-			(1, 16, LysTokenType.StartList, null),
-			(1, 16, LysTokenType.NumberValue, "123"),
-			(1, 15, LysTokenType.EndObjectOrList, null),
-			(1, 14, LysTokenType.EndObjectOrList, null),
-			(1, 13, LysTokenType.EndObjectOrList, null),
-			(1, 12, LysTokenType.EndObjectOrList, null),
-			(1, 11, LysTokenType.EndObjectOrList, null),
-			(1, 10, LysTokenType.EndObjectOrList, null),
-			(1, 9, LysTokenType.EndObjectOrList, null),
-			(1, 8, LysTokenType.EndObjectOrList, null),
-			(1, 7, LysTokenType.EndObjectOrList, null),
-			(1, 6, LysTokenType.EndObjectOrList, null),
-			(1, 5, LysTokenType.EndObjectOrList, null),
-			(1, 4, LysTokenType.EndObjectOrList, null),
-			(1, 3, LysTokenType.EndObjectOrList, null),
-			(1, 2, LysTokenType.EndObjectOrList, null),
-			(1, 1, LysTokenType.EndObjectOrList, null),
-			(1, 0, LysTokenType.EndObjectOrList, null),
-		];
+		const int maxDepth = 24;   // LevelsArray.MaxDepth
+		string source = string.Concat(Enumerable.Repeat("- ", maxDepth)) + "123";
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens = [];
+		for (int depth = 1; depth <= maxDepth; depth++)
+		{
+			expectedTokens.Add((1, depth, LysTokenType.StartList, null));
+		}
+		expectedTokens.Add((1, maxDepth, LysTokenType.NumberValue, "123"));
+		for (int depth = maxDepth - 1; depth >= 0; depth--)
+		{
+			expectedTokens.Add((1, depth, LysTokenType.EndObjectOrList, null));
+		}
 
 		var tokens = RunReader(source);
 
@@ -1516,147 +1471,47 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void GetInt8()
+	[DataRow(nameof(Utf8LysReader.GetInt8), "-128")]
+	[DataRow(nameof(Utf8LysReader.GetInt8), "127")]
+	[DataRow(nameof(Utf8LysReader.GetUInt8), "0")]
+	[DataRow(nameof(Utf8LysReader.GetUInt8), "255")]
+	[DataRow(nameof(Utf8LysReader.GetInt16), "-32768")]
+	[DataRow(nameof(Utf8LysReader.GetInt16), "32767")]
+	[DataRow(nameof(Utf8LysReader.GetUInt16), "65535")]
+	[DataRow(nameof(Utf8LysReader.GetInt32), "-2147483648")]
+	[DataRow(nameof(Utf8LysReader.GetInt32), "2147483647")]
+	[DataRow(nameof(Utf8LysReader.GetUInt32), "4294967295")]
+	[DataRow(nameof(Utf8LysReader.GetInt64), "-9223372036854775808")]
+	[DataRow(nameof(Utf8LysReader.GetInt64), "9223372036854775807")]
+	[DataRow(nameof(Utf8LysReader.GetUInt64), "18446744073709551615")]
+	[DataRow(nameof(Utf8LysReader.GetSingle), "-12.5")]
+	[DataRow(nameof(Utf8LysReader.GetDouble), "-12.5")]
+	[DataRow(nameof(Utf8LysReader.GetDecimal), "-12.5")]
+	public void GetNumber(string getterName, string value)
 	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
+		string source = $"key: {value}";
 		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
 		reader.Read();   // StartObject
 		reader.Read();   // PropertyName
 		reader.Read();   // NumberValue
 
-		Assert.AreEqual(123, reader.GetInt8());
-	}
+		string text = getterName switch
+		{
+			nameof(Utf8LysReader.GetInt8) => reader.GetInt8().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetUInt8) => reader.GetUInt8().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetInt16) => reader.GetInt16().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetUInt16) => reader.GetUInt16().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetInt32) => reader.GetInt32().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetUInt32) => reader.GetUInt32().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetInt64) => reader.GetInt64().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetUInt64) => reader.GetUInt64().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetSingle) => reader.GetSingle().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetDouble) => reader.GetDouble().ToString(CultureInfo.InvariantCulture),
+			nameof(Utf8LysReader.GetDecimal) => reader.GetDecimal().ToString(CultureInfo.InvariantCulture),
+			_ => throw new ArgumentOutOfRangeException(nameof(getterName), getterName, "Unknown getter name.")
+		};
 
-	[TestMethod]
-	public void GetUInt8()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123, reader.GetUInt8());
-	}
-
-	[TestMethod]
-	public void GetInt16()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123, reader.GetInt16());
-	}
-
-	[TestMethod]
-	public void GetUInt16()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123, reader.GetUInt16());
-	}
-
-	[TestMethod]
-	public void GetInt32()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123, reader.GetInt32());
-	}
-
-	[TestMethod]
-	public void GetUInt32()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123L, reader.GetUInt32());
-	}
-
-	[TestMethod]
-	public void GetInt64()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123, reader.GetInt64());
-	}
-
-	[TestMethod]
-	public void GetUInt64()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123UL, reader.GetUInt64());
-	}
-
-	[TestMethod]
-	public void GetSingle()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123f, reader.GetSingle());
+		Assert.AreEqual(value, text);
 	}
 
 	[TestMethod]
@@ -1688,22 +1543,6 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void GetDouble()
-	{
-		string source = ToCrLf("""
-			key: 123
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123.0, reader.GetDouble());
-	}
-
-	[TestMethod]
 	public void GetDoubleInfinityAndNaN()
 	{
 		string source = ToCrLf("""
@@ -1732,83 +1571,59 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
-	public void GetDecimal()
+	[DataRow("2001-02-03T04:05:06")]
+	[DataRow("2001-02-03T04:05:06Z")]
+	public void GetDateForDateTimeToken(string value)
 	{
-		string source = ToCrLf("""
-			key: 123
-			""");
+		string source = $"key: {value}";
 
 		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
 
 		reader.Read();   // StartObject
 		reader.Read();   // PropertyName
-		reader.Read();   // NumberValue
-
-		Assert.AreEqual(123m, reader.GetDecimal());
-	}
-
-	[TestMethod]
-	public void GetDateForDateTimeToken()
-	{
-		string source = ToCrLf("""
-			key: 2001-02-03T04:05:06
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // DateTimeValue
+		reader.Read();   // DateTimeValue or DateTimeOffsetValue
 
 		Assert.AreEqual(new DateOnly(2001, 2, 3), reader.GetDate());
 	}
 
 	[TestMethod]
-	public void GetDateForDateTimeOffsetToken()
+	[DataRow("2001-02-03T04:05:06")]
+	[DataRow("2001-02-03T04:05:06Z")]
+	public void GetTimeForDateTimeToken(string value)
 	{
-		string source = ToCrLf("""
-			key: 2001-02-03T04:05:06Z
-			""");
+		string source = $"key: {value}";
 
 		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
 
 		reader.Read();   // StartObject
 		reader.Read();   // PropertyName
-		reader.Read();   // DateTimeOffsetValue
-
-		Assert.AreEqual(new DateOnly(2001, 2, 3), reader.GetDate());
-	}
-
-	[TestMethod]
-	public void GetTimeForDateTimeToken()
-	{
-		string source = ToCrLf("""
-			key: 2001-02-03T04:05:06
-			""");
-
-		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
-		reader.Read();   // StartObject
-		reader.Read();   // PropertyName
-		reader.Read();   // DateTimeValue
+		reader.Read();   // DateTimeValue or DateTimeOffsetValue
 
 		Assert.AreEqual(new TimeOnly(4, 5, 6), reader.GetTime());
 	}
 
 	[TestMethod]
-	public void GetTimeForDateTimeOffsetToken()
+	[DataRow("2001-02-03T04:05:06+02:00", "2001-02-03T02:05:06", DateTimeKind.Utc)]
+	[DataRow("2001-02-03T04:05:06Z", "2001-02-03T04:05:06", DateTimeKind.Utc)]
+	[DataRow("2001-02-03T04:05:06", "2001-02-03T04:05:06", DateTimeKind.Unspecified)]
+	[DataRow("2001-02-03", "2001-02-03T00:00:00", DateTimeKind.Unspecified)]
+	public void GetDateTimeIndependentOfLocalTimeZone(
+		string value,
+		string expectedClockTime,
+		DateTimeKind expectedKind)
 	{
-		string source = ToCrLf("""
-			key: 2001-02-03T04:05:06Z
-			""");
-
+		string source = $"key: {value}";
 		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
-
 		reader.Read();   // StartObject
 		reader.Read();   // PropertyName
-		reader.Read();   // DateTimeOffsetValue
+		reader.Read();   // Date or date-time token
 
-		Assert.AreEqual(new TimeOnly(4, 5, 6), reader.GetTime());
+		DateTime dateTime = reader.GetDateTime();
+
+		Assert.AreEqual(
+			expectedClockTime,
+			dateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+		Assert.AreEqual(expectedKind, dateTime.Kind);
 	}
 
 	private static List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> RunReader(

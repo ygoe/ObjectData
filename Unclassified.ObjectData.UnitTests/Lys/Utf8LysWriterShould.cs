@@ -4,6 +4,9 @@ using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
 
+/// <summary>
+/// Shows the Lys text that Utf8LysWriter writes for each kind of value.
+/// </summary>
 [TestClass]
 public class Utf8LysWriterShould
 {
@@ -562,6 +565,59 @@ public class Utf8LysWriterShould
 			key5: 2024-07-31T23:58:59.123456
 			key5?: 2024-07-31T23:58:59.123456
 			key5?n: null
+			""", true), lys);
+	}
+
+	[TestMethod]
+	public void WriteUtcDateTimeWithZone()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteDateTimeProperty("key", new DateTime(2024, 7, 31, 23, 58, 0, DateTimeKind.Utc));
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual("key: 2024-07-31T23:58Z\n", lys);
+	}
+
+	[TestMethod]
+	public void WriteLocalDateTimeAsSameInstant()
+	{
+		var localDateTime = new DateTime(2024, 7, 31, 23, 58, 0, DateTimeKind.Local);
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartObject();
+		writer.WriteDateTimeProperty("key", localDateTime);
+		writer.EndObjectOrList();
+
+		var reader = new Utf8LysReader(stream.ToArray(), new LysReaderOptions());
+		reader.Read();   // StartObject
+		reader.Read();   // PropertyName
+		reader.Read();   // DateTimeOffsetValue
+		Assert.AreEqual(LysTokenType.DateTimeOffsetValue, reader.TokenType);
+		Assert.AreEqual(new DateTimeOffset(localDateTime), reader.GetDateTimeOffset());
+	}
+
+	[TestMethod]
+	public void WriteRawStringInList()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, GetWriterOptions());
+
+		writer.StartList();
+		writer.WriteRawStringValue("line1\nline2");
+		writer.WriteNumberValue(2);
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual(ToLf("""
+			- |
+			  line1
+			  line2
+			- 2
 			""", true), lys);
 	}
 

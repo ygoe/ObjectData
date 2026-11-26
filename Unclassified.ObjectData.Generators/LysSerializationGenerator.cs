@@ -165,7 +165,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			else
 			{
 				string readName =
-					prop.SerializeId ? prop.Name + "?." + prop.ForeignKey :
+					prop.SerializeId ? prop.Name + "?." + prop.ForeignKey + " ?? " + prop.Name + "_Id" :
 					prop.IsEnum ? "global::Unclassified.ObjectData.Generated.SerializeHelpers.PascalToCamelCase(" + prop.Name + (prop.IsNullable ? "?" : "") + ".ToString(), " + (prop.IsEnumFlags ? "true" : "false") + ")" :
 					prop.Serializer != "" ? $"{prop.Serializer}.Serialize({prop.Name})" :
 					prop.Name;
@@ -342,7 +342,9 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				resolveMethod.AppendLineIndented(2, $"if ({prop.Name}_Id != null)");
 				resolveMethod.AppendLineIndented(2, "{");
 				resolveMethod.AppendLineIndented(3, $"{prop.Name} = objectGraph.Find<{prop.RealType}>({prop.Name}_Id);");
-				resolveMethod.AppendLineIndented(3, $"{prop.Name}_Id = null;");
+				// An unresolved ID is kept and written again while the property is null
+				resolveMethod.AppendLineIndented(3, $"if ({prop.Name} != null)");
+				resolveMethod.AppendLineIndented(4, $"{prop.Name}_Id = null;");
 				resolveMethod.AppendLineIndented(2, "}");
 			}
 			resolveMethod.AppendIndented(1, "}");
@@ -361,8 +363,9 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			{
 				createInstance.AppendLineIndented(3, $@"""{typeName}"" => new {className}(),");
 			}
+			// Not target-typed: the switch expression takes the type of the derived class arms
 			if (!classModel.IsAbstract)
-				createInstance.AppendLineIndented(3, @""""" or null => new(),");
+				createInstance.AppendLineIndented(3, $@""""" or null => new {classModel.Name}(),");
 			else
 				createInstance.AppendLineIndented(3, $@""""" or null => throw new ArgumentException(""Type name missing, base class \""{classModel.Name}\"" is abstract.""),");
 			createInstance.AppendLineIndented(3, $@"_ => throw new ArgumentException($""Type name \""{{typeName}}\"" for base class \""{classModel.Name}\"" not recognised."")");
