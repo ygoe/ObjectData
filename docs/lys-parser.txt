@@ -1,11 +1,37 @@
 Lys parser
 ==========
 
-NOTE: Any read will skip leading space/tab.
-NOTE: Property names can be empty and cannot contain colon/quote/pipe/hash/\r.
-NOTE: Trailing space/tab of a property name (before the colon) is not part of the name.
-NOTE: "First list item property" is the property that started an object after dash+(space/tab), while
+Notes
+-----
+Any read will skip leading space/tab.
+Property names can be empty and cannot contain colon/quote/pipe/hash/\r.
+Trailing space/tab of a property name (before the colon) is not part of the name.
+"First list item property" is the property that started an object after dash+(space/tab), while
       the object's indentation is still flexible.
+At most 24 levels (objects and lists) can be open; starting another one is an error (nesting too
+      deep). The indentation of a level can be at most 63 characters; setting a larger one, when an
+      object or list starts or a flexible indentation is set, is an error (indentation too deep).
+The value of a raw string starts at the line after the pipe line, or after the comment line that
+      follows the pipe, so empty lines at its start are part of it. It ends before its last line break
+      and its trailing empty or space/tab-only lines. The shortest indentation of its lines (not
+      counting empty lines) is removed from each line.
+
+before the first call:
+	if found carriage return not followed by line feed anywhere:
+		!error: invalid line break
+	if read UTF-8 byte order mark:
+		skip it (the first line starts after it)
+
+at end of source (after returning the remembered terminated levels):
+	if in raw string:
+		= end raw string
+	if value pending after first list item property:
+		!error: missing value for the first property in a list item
+	if value pending after property name:
+		= null value
+	if any level is open:
+		= end object/list (one level per call)
+	= no more tokens
 
 if at beginning of line:
 	if read newline:
@@ -17,6 +43,9 @@ if at beginning of line:
 		else:
 			skip to next line
 			→ restart
+	if only space/tab is left until end of source:
+		skip it
+		→ restart
 	if read hash:
 		skip to next line
 		= comment
@@ -89,8 +118,10 @@ if in list (after dash+(space/tab)) or after property name (on the same line):
 		prepare for reading raw string in following lines
 		if read hash:
 			skip to next line
+			remember the start of the raw string value here
 			= comment
-		if read newline:
+		if read newline, or only space/tab is left until end of source:
+			remember the start of the raw string value here
 			→ restart
 		!error: unexpected data after raw string start
 	if read quote:

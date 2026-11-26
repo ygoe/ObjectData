@@ -455,6 +455,50 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	[DataRow("key: |")]
+	[DataRow("key: | # comment")]
+	public void KeepEmptyLinesAtRawStringStart(string firstLine)
+	{
+		string source = firstLine + "\n\n   Line 1\n  Line 2";
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), new() { SkipComments = true });
+		while (reader.Read() && reader.TokenType != LysTokenType.RawStringValue)
+		{
+		}
+
+		Assert.AreEqual(LysTokenType.RawStringValue, reader.TokenType);
+		Assert.AreEqual("\n Line 1\nLine 2", reader.GetString());
+	}
+
+	[TestMethod]
+	[DataRow("key: |\n")]
+	[DataRow("key: |")]
+	[DataRow("key: |  ")]
+	[DataRow("key: | # comment\n")]
+	[DataRow("key: | # comment")]
+	public void ReadEmptyRawStringAtEnd(string source)
+	{
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), new() { SkipComments = true });
+		var tokens = new List<(LysTokenType TokenType, string? Value)>();
+
+		while (reader.Read())
+		{
+			tokens.Add((
+				reader.TokenType,
+				reader.TokenType == LysTokenType.RawStringValue ? reader.GetString() : null));
+		}
+
+		CollectionAssert.AreEqual(
+			new (LysTokenType, string?)[]
+			{
+				(LysTokenType.StartObject, null),
+				(LysTokenType.PropertyName, null),
+				(LysTokenType.RawStringValue, ""),
+				(LysTokenType.EndObjectOrList, null),
+			},
+			tokens);
+	}
+
+	[TestMethod]
 	public void ReadRawStringAsListItem()
 	{
 		string source = ToCrLf("""

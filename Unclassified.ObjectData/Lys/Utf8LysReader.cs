@@ -41,8 +41,7 @@ public ref struct Utf8LysReader
 		SkipLineStart = 2,
 		AfterValueOnLine = 4,
 		InRawString = 8,
-		RawStringStartsAfterComment = 16,
-		ValuePendingAfterPropertyName = 32,
+		ValuePendingAfterPropertyName = 16,
 	}
 
 	[DebuggerDisplay("{GetDebugView(),nq}")]
@@ -223,6 +222,8 @@ public ref struct Utf8LysReader
 	// Position of the pipe of the current raw string, which its value doesn't include
 	private int rawStringPipeLineNumber;
 	private int rawStringPipeBytePositionInLine;
+	// Start of the line after the pipe, or after the comment that follows the pipe
+	private int rawStringStartIndex;
 
 	/// <summary>
 	/// Initializes a reader for a complete Lys document.
@@ -394,6 +395,9 @@ public ref struct Utf8LysReader
 		}
 		if (consumed >= source.Length)
 		{
+			// After a comment that follows the pipe
+			if (stateFlags.HasFlag(StateFlags.InRawString))
+				return EndRawString();
 			if (IsListItemPropertyValuePending)
 				ThrowError(MissingListItemPropertyValueMessage);
 			if (stateFlags.HasFlag(StateFlags.ValuePendingAfterPropertyName))
@@ -411,10 +415,7 @@ public ref struct Utf8LysReader
 
 	lineStart:
 		if (consumed >= source.Length && stateFlags.HasFlag(StateFlags.InRawString))
-		{
-			stateFlags &= ~StateFlags.InRawString;
-			return SetToken(LysTokenType.RawStringValue, RawStringValueEnd, false);
-		}
+			return EndRawString();
 		if (IsAtBeginningOfLine && !stateFlags.HasFlag(StateFlags.SkipLineStart))
 		{
 			if (ReadNewLine())
@@ -422,16 +423,8 @@ public ref struct Utf8LysReader
 			int indentation = SkipSpaceTabLength();
 			if (stateFlags.HasFlag(StateFlags.InRawString))
 			{
-				if (stateFlags.HasFlag(StateFlags.RawStringStartsAfterComment))
-				{
-					SetTokenStart(consumed);
-					stateFlags &= ~StateFlags.RawStringStartsAfterComment;
-				}
 				if (indentation <= previousLineIndentation)
-				{
-					stateFlags &= ~StateFlags.InRawString;
-					return SetToken(LysTokenType.RawStringValue, RawStringValueEnd, false);
-				}
+					return EndRawString();
 				SkipLine();
 				goto lineStart;
 			}
@@ -613,16 +606,15 @@ public ref struct Utf8LysReader
 				if (ReadHash())
 				{
 					SetTokenStart(consumed);
-					// Repeat this after the comment line, on next Read()
-					stateFlags |= StateFlags.RawStringStartsAfterComment;
 					SkipLine();
+					rawStringStartIndex = consumed;
 					if (options.SkipComments)
 						goto start;
 					return SetToken(LysTokenType.Comment, EndOfLastLine, false);
 				}
-				if (ReadNewLine())
+				if (ReadNewLine() || ReadEnd())
 				{
-					SetTokenStart(consumed);
+					rawStringStartIndex = consumed;
 					goto lineStart;
 				}
 				ThrowError("Unexpected data after raw string start.");
@@ -746,6 +738,21 @@ public ref struct Utf8LysReader
 		ValueSpan = [];
 		ValueIsEscaped = false;
 		return true;
+	}
+
+	/// <summary>
+	/// Returns the raw string that has ended at the current position.
+	/// </summary>
+	/// <remarks>
+	/// The value starts at <see cref="rawStringStartIndex"/>, not where the reader found the first
+	/// text line, so that empty lines at its start are kept, also after a comment, and an empty
+	/// raw string at the end of the source is returned.
+	/// </remarks>
+	private bool EndRawString()
+	{
+		stateFlags &= ~StateFlags.InRawString;
+		TokenStartIndex = rawStringStartIndex;
+		return SetToken(LysTokenType.RawStringValue, RawStringValueEnd, false);
 	}
 
 	private bool SetToken(LysTokenType tokenType, int valueSpanEnd, bool valueIsEscaped)
