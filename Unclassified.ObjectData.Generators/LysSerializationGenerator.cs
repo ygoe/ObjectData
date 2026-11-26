@@ -182,7 +182,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			if (prop.IsCollection || prop.IsArray)
 			{
 				deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.StartList)");
-				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StartList."", reader.LineNumber, reader.BytePositionInLine);");
+				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StartList."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 
 				string addTarget;
 				if (prop.IsArray)
@@ -218,7 +218,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 						deserializeCode.AppendLineIndented(7, "}");
 						deserializeCode.AppendLineIndented(7, "catch (ArgumentException ex)");
 						deserializeCode.AppendLineIndented(7, "{");
-						deserializeCode.AppendLineIndented(8, @"throw new LysSerializationException(ex.Message, reader.LineNumber, reader.BytePositionInLine, ex);");
+						deserializeCode.AppendLineIndented(8, @"throw new LysSerializationException(ex.Message, reader.TokenLineNumber, reader.TokenBytePositionInLine, ex);");
 						deserializeCode.AppendLineIndented(7, "}");
 					}
 					else
@@ -259,7 +259,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				}
 				deserializeCode.AppendLineIndented(6, "else");
 				deserializeCode.AppendLineIndented(6, "{");
-				deserializeCode.AppendLineIndented(7, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property item, expecting {expectedToken}."", reader.LineNumber, reader.BytePositionInLine);");
+				deserializeCode.AppendLineIndented(7, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property item, expecting {expectedToken}."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 				deserializeCode.AppendLineIndented(6, "}");
 				deserializeCode.AppendLineIndented(5, "}");
 				if (prop.IsArray)
@@ -268,7 +268,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			else if (prop.SerializeType == "ILysSerializableObject" || prop.SerializeType == "Object")
 			{
 				deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.StartObject)");
-				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StartObject."", reader.LineNumber, reader.BytePositionInLine);");
+				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StartObject."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 
 				if (prop.SerializeType == "ILysSerializableObject")
 				{
@@ -280,7 +280,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 					deserializeCode.AppendLineIndented(5, "}");
 					deserializeCode.AppendLineIndented(5, "catch (ArgumentException ex)");
 					deserializeCode.AppendLineIndented(5, "{");
-					deserializeCode.AppendLineIndented(6, @"throw new LysSerializationException(ex.Message, reader.LineNumber, reader.BytePositionInLine, ex);");
+					deserializeCode.AppendLineIndented(6, @"throw new LysSerializationException(ex.Message, reader.TokenLineNumber, reader.TokenBytePositionInLine, ex);");
 					deserializeCode.AppendLineIndented(5, "}");
 				}
 				else
@@ -297,12 +297,12 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				if (prop.SerializeType == "String")
 				{
 					deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.StringValue && reader.TokenType != LysTokenType.RawStringValue)");
-					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StringValue or RawStringValue."", reader.LineNumber, reader.BytePositionInLine);");
+					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting StringValue or RawStringValue."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 				}
 				else
 				{
 					deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != LysTokenType.{prop.SerializeType}Value)");
-					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting {prop.SerializeType}Value."", reader.LineNumber, reader.BytePositionInLine);");
+					deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting {prop.SerializeType}Value."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 				}
 
 				string readMethod = GetReadMethod(prop.Type);

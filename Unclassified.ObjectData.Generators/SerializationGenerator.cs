@@ -220,8 +220,7 @@ public class SerializationGenerator : IIncrementalGenerator
 								return value;
 							throw new JsonSerializationException(
 								$"Invalid {typeof(T).Name} value \"{text}\".",
-								0,
-								reader.BytesConsumed);
+								reader.TokenStartIndex);
 						}
 
 						private delegate T JsonValueGetter<T>(ref Utf8JsonReader reader);
@@ -243,7 +242,7 @@ public class SerializationGenerator : IIncrementalGenerator
 								string message = isOutOfRange ?
 									$"Value {text} is out of range for {typeof(T).Name}." :
 									$"Invalid {typeof(T).Name} value {text}.";
-								throw new JsonSerializationException(message, 0, reader.BytesConsumed, ex);
+								throw new JsonSerializationException(message, reader.TokenStartIndex, ex);
 							}
 						}
 

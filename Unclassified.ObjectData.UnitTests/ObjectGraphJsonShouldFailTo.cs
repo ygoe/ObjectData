@@ -23,7 +23,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unexpected JSON token Number for derived object type, expecting String.");
+			"Unexpected JSON token Number for derived object type, expecting String.",
+			3, 13);
 	}
 
 	[TestMethod]
@@ -40,7 +41,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Type name \"abc\" for base class \"Student\" not recognised.");
+			"Type name \"abc\" for base class \"Student\" not recognised.",
+			3, 13);
 	}
 
 	[TestMethod]
@@ -56,7 +58,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unexpected JSON token StartArray for object, expecting StartObject.");
+			"Unexpected JSON token StartArray for object, expecting StartObject.",
+			1, 1);
 	}
 
 	[TestMethod]
@@ -73,7 +76,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unexpected JSON token StartObject for ObjectCollection, expecting StartArray.");
+			"Unexpected JSON token StartObject for ObjectCollection, expecting StartArray.",
+			2, 19);
 	}
 
 	[TestMethod]
@@ -90,7 +94,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unexpected JSON token Number for ObjectCollection item, expecting StartObject.");
+			"Unexpected JSON token Number for ObjectCollection item, expecting StartObject.",
+			3, 5);
 	}
 
 	[TestMethod]
@@ -110,7 +115,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unknown collection name \"something\".");
+			"Unknown collection name \"something\".",
+			5, 3);
 	}
 
 	[TestMethod]
@@ -129,7 +135,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadFromJsonFiles(tempDir.FullName),
-			"Invalid collection name \"students\" in file ");
+			"Invalid collection name \"students\" in file ",
+			2, 3);
 	}
 
 	[TestMethod]
@@ -148,7 +155,8 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Duplicate key 1 in collection \"universities\".");
+			"Duplicate key 1 in collection \"universities\".",
+			1, 33);
 	}
 
 	[TestMethod]
@@ -159,40 +167,57 @@ public class ObjectGraphJsonShouldFailTo
 		var objectGraph = new MyObjectGraph();
 		AssertJsonException(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
-			"Unexpected JSON token StartObject for derived object type, expecting String.");
+			"Unexpected JSON token StartObject for derived object type, expecting String.",
+			1, 29);
 	}
 
 	[TestMethod]
-	[DataRow("""{"universities":[{"id":1,"field":"unknown"}]}""", "Invalid UniField value \"unknown\".")]
-	[DataRow("""{"universities":[{"id":1,"score":1.5}]}""", "Invalid Int32 value 1.5.")]
-	[DataRow("""{"universities":[{"id":1,"score":3000000000}]}""", "Value 3000000000 is out of range for Int32.")]
-	[DataRow("""{"universities":[{"id":1.5}]}""", "Invalid Int32 value 1.5.")]
-	[DataRow("""{"students":[{"id":1,"externalIds":[1,-1.5]}]}""", "Invalid Int64 value -1.5.")]
+	[DataRow("""{"universities":[{"id":1,"field":"unknown"}]}""", "Invalid UniField value \"unknown\".", 34)]
+	[DataRow("""{"universities":[{"id":1,"score":1.5}]}""", "Invalid Int32 value 1.5.", 34)]
+	[DataRow(
+		"""{"universities":[{"id":1,"score":3000000000}]}""",
+		"Value 3000000000 is out of range for Int32.",
+		34)]
+	[DataRow("""{"universities":[{"id":1.5}]}""", "Invalid Int32 value 1.5.", 24)]
+	[DataRow(
+		"""{"universities":[{"id":1,"score":"x"}]}""",
+		"Unexpected JSON token String for Score property, expecting Number.",
+		34)]
+	[DataRow("""{"students":[{"id":1,"externalIds":[1,-1.5]}]}""", "Invalid Int64 value -1.5.", 39)]
 	[DataRow(
 		"""{"students":[{"id":1,"type":"withBirthDate","birthDate":"2024-13-45"}]}""",
-		"Invalid DateOnly value 2024-13-45.")]
+		"Invalid DateOnly value 2024-13-45.",
+		57)]
 	[DataRow(
 		"""{"students":[{"id":1,"type":"withBirthDate","dateTime":"2024-13-45T00:00"}]}""",
-		"Invalid DateTime value 2024-13-45T00:00.")]
-	public void ReadInvalidPropertyValue(string source, string message)
+		"Invalid DateTime value 2024-13-45T00:00.",
+		56)]
+	public void ReadInvalidPropertyValue(string source, string message, int bytePositionInLine)
 	{
 		var objectGraph = new MyObjectGraph();
 
-		var exception = Assert.ThrowsExactly<JsonSerializationException>(
-			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)));
-
-		Assert.StartsWith(message, exception.Message);
+		AssertJsonException(
+			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)),
+			message,
+			1, bytePositionInLine);
 	}
 
-	private static void AssertJsonException(Action action, string message)
+	private static void AssertJsonException(
+		Action action,
+		string message,
+		int lineNumber,
+		int bytePositionInLine)
 	{
 		try
 		{
 			action();
 		}
-		catch (JsonException ex)
+		catch (JsonSerializationException ex)
 		{
 			Assert.StartsWith(message, ex.Message);
+			Assert.EndsWith($" (line {lineNumber}, col {bytePositionInLine})", ex.Message);
+			Assert.AreEqual(lineNumber, ex.LineNumber);
+			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 			return;
 		}
 		catch (Exception ex)
@@ -200,6 +225,6 @@ public class ObjectGraphJsonShouldFailTo
 			Assert.Fail("Unexpected Exception was thrown. " + ex);
 			return;
 		}
-		Assert.Fail("Expected JsonException was not thrown.");
+		Assert.Fail("Expected JsonSerializationException was not thrown.");
 	}
 }

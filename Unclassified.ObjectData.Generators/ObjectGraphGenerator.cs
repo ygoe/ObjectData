@@ -58,6 +58,7 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 			collectionsCode.AppendLineIndented(2, "{");
 			collectionsCode.AppendLineIndented(3, $@"Name = ""{PascalToCamelCase(prop.Name)}"",");
 			collectionsCode.AppendLineIndented(3, $"KeySelector = o => o.{prop.KeyName},");
+			collectionsCode.AppendLineIndented(3, $"KeyField = {prop.Type}.SerializationInfo.KeyField,");
 			collectionsCode.AppendLineIndented(3, $"HasDerivedTypes = {prop.Type}.SerializationInfo.HasDerivedTypes,");
 			collectionsCode.AppendLineIndented(3, $"CreateInstance = {prop.Type}.SerializationInfo.CreateInstance");
 			collectionsCode.AppendIndented(2, "});");

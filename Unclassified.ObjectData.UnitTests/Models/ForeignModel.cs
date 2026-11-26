@@ -29,7 +29,7 @@ public static class ForeignModelExtensions
 				if (reader.TokenType != LysTokenType.NullValue)
 				{
 					if (reader.TokenType != LysTokenType.StringValue)
-						throw new LysSerializationException($"Unexpected Lys token {reader.TokenType} for Value property, expecting StringValue.", reader.LineNumber, reader.BytePositionInLine);
+						throw new LysSerializationException($"Unexpected Lys token {reader.TokenType} for Value property, expecting StringValue.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 					model.Value = reader.GetString();
 				}
 				propertyName = "";
@@ -71,7 +71,7 @@ public static class ForeignModelExtensions
 				if (reader.TokenType != JsonTokenType.Null)
 				{
 					if (reader.TokenType != JsonTokenType.String)
-						throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for Value property, expecting String.", 0, reader.BytesConsumed);
+						throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for Value property, expecting String.", reader.TokenStartIndex);
 					model.Value = reader.GetString();
 				}
 				propertyName = "";

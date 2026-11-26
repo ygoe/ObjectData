@@ -5,35 +5,53 @@ namespace Unclassified.ObjectData;
 public abstract partial class ObjectGraph
 {
 	// reader is intentionally copied here (not `ref`) to have a branched-off reader
-	public static string? ReadTypeName(Utf8LysReader reader)
+	public static string? ReadTypeName(Utf8LysReader reader) => ReadTypeName(ref reader);
+
+	/// <summary>
+	/// Reads the type name of the object that starts at the current token, and leaves
+	/// <paramref name="reader"/> at the type name value, or at the end of the object if it has
+	/// none.
+	/// </summary>
+	/// <remarks>
+	/// Callers pass a copy of their reader, which can then report the position of the type name.
+	/// </remarks>
+	internal static string? ReadTypeName(ref Utf8LysReader reader)
 	{
-		bool readNext = false;
+		if (!TryReadPropertyValue(ref reader, TypeNameProperty) ||
+			reader.TokenType == LysTokenType.NullValue)
+		{
+			return null;
+		}
+		if (reader.TokenType != LysTokenType.StringValue)
+			throw new LysException($"Unexpected Lys token {reader.TokenType} for derived object type, expecting StringValue.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
+		return reader.GetString();
+	}
+
+	/// <summary>
+	/// Moves <paramref name="reader"/> from the start of an object to the value of the property
+	/// <paramref name="propertyName"/> of that object.
+	/// </summary>
+	/// <returns>true if the property was found; false at the end of the object.</returns>
+	internal static bool TryReadPropertyValue(ref Utf8LysReader reader, string propertyName)
+	{
 		while (reader.Read())
 		{
 			if (reader.TokenType == LysTokenType.PropertyName &&
-				reader.GetString() == TypeNameProperty)
+				reader.GetString() == propertyName)
 			{
-				readNext = true;
+				return reader.Read();
 			}
-			else if (readNext)
-			{
-				if (reader.TokenType == LysTokenType.NullValue)
-					break;
-				if (reader.TokenType != LysTokenType.StringValue)
-					throw new LysException($"Unexpected Lys token {reader.TokenType} for derived object type, expecting StringValue.", reader.LineNumber, reader.BytePositionInLine);
-				return reader.GetString();
-			}
-			else if (reader.TokenType == LysTokenType.StartObject ||
+			if (reader.TokenType == LysTokenType.StartObject ||
 				reader.TokenType == LysTokenType.StartList)
 			{
 				reader.SkipCurrentLevel();
 			}
 			else if (reader.TokenType == LysTokenType.EndObjectOrList)
 			{
-				break;
+				return false;
 			}
 		}
-		return null;
+		return false;
 	}
 
 	public void ReadLys(ReadOnlySpan<byte> source)
@@ -46,7 +64,7 @@ public abstract partial class ObjectGraph
 		if (!reader.Read())
 			return;
 		if (reader.TokenType != LysTokenType.StartObject)
-			throw new LysException($"Unexpected Lys token {reader.TokenType} for object, expecting StartObject.", reader.LineNumber, reader.BytePositionInLine);
+			throw new LysException($"Unexpected Lys token {reader.TokenType} for object, expecting StartObject.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 
 		while (reader.Read())
 		{
@@ -59,7 +77,7 @@ public abstract partial class ObjectGraph
 					break;
 				default:
 					// Not reachable if the LysReader is working correctly
-					throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectGraph, expecting PropertyName.", reader.LineNumber, reader.BytePositionInLine);
+					throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectGraph, expecting PropertyName.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 			}
 		}
 
@@ -118,18 +136,18 @@ public abstract partial class ObjectGraph
 	private void ReadCollection(ref Utf8LysReader reader, string name)
 	{
 		if (readCollectionName != null && name != readCollectionName)
-			throw new LysException($"Invalid collection name \"{name}\" in file {readFileName}.", reader.LineNumber, reader.BytePositionInLine);
+			throw new LysException($"Invalid collection name \"{name}\" in file {readFileName}.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 
 		var collection = objectCollections.Values.FirstOrDefault(c => c.Name == name)
-			?? throw new LysException($"Unknown collection name \"{name}\".", reader.LineNumber, reader.BytePositionInLine);
+			?? throw new LysException($"Unknown collection name \"{name}\".", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 
 		if (!reader.Read())
 			// Not reachable if the LysReader is working correctly
-			throw new LysException("Unexpected end of file.", reader.LineNumber, reader.BytePositionInLine);
+			throw new LysException("Unexpected end of file.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 		if (reader.TokenType == LysTokenType.NullValue)
 			return;
 		if (reader.TokenType != LysTokenType.StartList)
-			throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectCollection, expecting StartList.", reader.LineNumber, reader.BytePositionInLine);
+			throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectCollection, expecting StartList.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 
 		while (reader.Read())
 		{
@@ -141,11 +159,11 @@ public abstract partial class ObjectGraph
 				case LysTokenType.EndObjectOrList:
 					return;
 				default:
-					throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectCollection item, expecting StartObject.", reader.LineNumber, reader.BytePositionInLine);
+					throw new LysException($"Unexpected Lys token {reader.TokenType} for ObjectCollection item, expecting StartObject.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 			}
 		}
 		// Not reachable if the LysReader is working correctly
-		throw new LysException("Unexpected end of file.", reader.LineNumber, reader.BytePositionInLine);
+		throw new LysException("Unexpected end of file.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 	}
 
 	public void WriteLys(Stream outputStream)

@@ -195,6 +195,8 @@ public ref struct Utf8LysReader
 	// Column of the first property of an object that started in a list item, as an indentation
 	private int listItemPropertyIndentation;
 	private LysTokenType tokenType;
+	private int tokenLineNumber = 1;
+	private int tokenLineStartIndex;
 
 	public Utf8LysReader(ReadOnlySpan<byte> source, LysReaderOptions options)
 	{
@@ -227,8 +229,8 @@ public ref struct Utf8LysReader
 	/// skipping any white space.
 	/// </summary>
 	/// <remarks>
-	/// For quoted strings, this points to before the start quote.
-	/// For comments, this points to before the comment delimiter (i.e. '#').
+	/// For quoted strings, this points after the start quote.
+	/// For comments, this points after the comment delimiter (i.e. '#').
 	/// </remarks>
 	public int TokenStartIndex { get; private set; }
 
@@ -236,6 +238,26 @@ public ref struct Utf8LysReader
 	/// Gets the type of the last processed Lys token in the Lys text.
 	/// </summary>
 	public readonly LysTokenType TokenType => tokenType;
+
+	/// <summary>
+	/// Gets the number of the line that the last processed Lys token starts in, starting with 1.
+	/// </summary>
+	/// <remarks>
+	/// Exceptions about a token report this position, rather than <see cref="LineNumber"/>, which
+	/// may already be past the token.
+	/// </remarks>
+	public readonly int TokenLineNumber => tokenLineNumber;
+
+	/// <summary>
+	/// Gets the byte position in its line that the last processed Lys token starts at, starting
+	/// with 1.
+	/// </summary>
+	/// <remarks>
+	/// For quoted strings, this is the position of the start quote.
+	/// </remarks>
+	public readonly int TokenBytePositionInLine =>
+		(TokenType == LysTokenType.StringValue ? TokenStartIndex - 1 : TokenStartIndex) -
+		tokenLineStartIndex + 1;
 
 	/// <summary>
 	/// Gets the number of the line the reader is currently at, starting with 1.
@@ -360,7 +382,7 @@ public ref struct Utf8LysReader
 			{
 				if (stateFlags.HasFlag(StateFlags.RawStringStartsAfterComment))
 				{
-					TokenStartIndex = consumed;
+					SetTokenStart(consumed);
 					stateFlags &= ~StateFlags.RawStringStartsAfterComment;
 				}
 				if (indentation <= previousLineIndentation)
@@ -375,7 +397,7 @@ public ref struct Utf8LysReader
 				goto lineStart;
 			if (ReadHash())
 			{
-				TokenStartIndex = consumed;
+				SetTokenStart(consumed);
 				SkipLine();
 				if (options.SkipComments)
 					goto start;
@@ -523,7 +545,7 @@ public ref struct Utf8LysReader
 		{
 			if (ReadHash())
 			{
-				TokenStartIndex = consumed;
+				SetTokenStart(consumed);
 				SkipLine();
 				if (options.SkipComments)
 					goto start;
@@ -546,7 +568,7 @@ public ref struct Utf8LysReader
 				previousLineIndentation = lineIndentation;   // would not be set otherwise
 				if (ReadHash())
 				{
-					TokenStartIndex = consumed;
+					SetTokenStart(consumed);
 					// Repeat this after the comment line, on next Read()
 					stateFlags |= StateFlags.RawStringStartsAfterComment;
 					SkipLine();
@@ -556,14 +578,14 @@ public ref struct Utf8LysReader
 				}
 				if (ReadNewLine())
 				{
-					TokenStartIndex = consumed;
+					SetTokenStart(consumed);
 					goto lineStart;
 				}
 				ThrowError("Unexpected data after raw string start.");
 			}
 			if (ReadQuote())
 			{
-				TokenStartIndex = consumed;
+				SetTokenStart(consumed);
 				SkipQuotedString(out int eosIndex, out bool isEscaped);
 				stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
 				stateFlags |= StateFlags.AfterValueOnLine;
@@ -630,7 +652,7 @@ public ref struct Utf8LysReader
 			{
 				if (ReadHash())
 				{
-					TokenStartIndex = consumed;
+					SetTokenStart(consumed);
 					SkipLine();
 					if (options.SkipComments)
 						goto start;
@@ -675,6 +697,7 @@ public ref struct Utf8LysReader
 
 	private bool SetToken(LysTokenType tokenType)
 	{
+		SetTokenStart(consumed);
 		this.tokenType = tokenType;
 		ValueSpan = [];
 		ValueIsEscaped = false;
@@ -689,6 +712,20 @@ public ref struct Utf8LysReader
 		return true;
 	}
 
+	/// <summary>
+	/// Sets <see cref="TokenStartIndex"/> and records the line that the token starts in.
+	/// </summary>
+	/// <remarks>
+	/// The reader often moves past the line break after a token before it returns the token, so
+	/// the line must be recorded here, while the index is still in the current line.
+	/// </remarks>
+	private void SetTokenStart(int index)
+	{
+		TokenStartIndex = index;
+		tokenLineNumber = lineNumber + 1;
+		tokenLineStartIndex = lineStartIndex;
+	}
+
 	private bool StartObject(int indentation, bool flexIndentation = false)
 	{
 		if (usedLevels >= LevelsArray.MaxDepth)
@@ -698,7 +735,10 @@ public ref struct Utf8LysReader
 		levels.SetList(usedLevels, false);
 		levels.SetFlex(usedLevels, flexIndentation);
 		usedLevels++;
-		return SetToken(LysTokenType.StartObject);
+		SetToken(LysTokenType.StartObject);
+		// The level starts at its first property or dash, wherever the reader is now
+		SetTokenStart(lineStartIndex + indentation);
+		return true;
 	}
 
 	private bool StartList(int indentation)
@@ -710,7 +750,10 @@ public ref struct Utf8LysReader
 		levels.SetList(usedLevels, true);
 		levels.SetFlex(usedLevels, false);
 		usedLevels++;
-		return SetToken(LysTokenType.StartList);
+		SetToken(LysTokenType.StartList);
+		// The level starts at its first property or dash, wherever the reader is now
+		SetTokenStart(lineStartIndex + indentation);
+		return true;
 	}
 
 	private readonly void ThrowIfIndentationTooDeep(int indentation)
@@ -883,7 +926,7 @@ public ref struct Utf8LysReader
 		if (word.Length < localSource.Length && !IsAcceptedNext(localSource[word.Length]))
 			return false;
 
-		TokenStartIndex = consumed + skipLength;
+		SetTokenStart(consumed + skipLength);
 		valueEnd = consumed + skipLength + word.Length;
 		consumed += word.Length;
 		return true;
@@ -931,7 +974,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed = source.Length;
 				lastReadPropertyNameIndex = consumed;
 			}
@@ -941,7 +984,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed += skipLength + index + 1;
 				lastReadPropertyNameIndex = consumed;
 			}
@@ -952,7 +995,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed += skipLength + index + 2;
 				lastReadPropertyNameIndex = consumed;
 			}
@@ -962,7 +1005,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed += skipLength + index + 2;
 				lastReadPropertyNameIndex = consumed;
 				NextLine();
@@ -973,7 +1016,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed += skipLength + index + 3;
 				lastReadPropertyNameIndex = consumed;
 				NextLine();
@@ -984,7 +1027,7 @@ public ref struct Utf8LysReader
 		{
 			if (!testOnly)
 			{
-				TokenStartIndex = consumed + skipLength;
+				SetTokenStart(consumed + skipLength);
 				consumed = source.Length;
 				lastReadPropertyNameIndex = consumed;
 			}
@@ -1016,14 +1059,14 @@ public ref struct Utf8LysReader
 					state = 4;
 					break;
 				case ' ' or '\t' when state == 2 || state == 4:
-					TokenStartIndex = consumed + skipLength;
+					SetTokenStart(consumed + skipLength);
 					valueEnd = consumed + skipLength + offset;
 					consumed += skipLength + offset + 1;
 					stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
 					stateFlags |= StateFlags.AfterValueOnLine;
 					return true;
 				case '\n' when state == 2 || state == 4:
-					TokenStartIndex = consumed + skipLength;
+					SetTokenStart(consumed + skipLength);
 					valueEnd = consumed + skipLength + offset;
 					consumed += skipLength + offset + 1;
 					stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1035,14 +1078,14 @@ public ref struct Utf8LysReader
 					state = 5;
 					break;
 				case '\n' when state == 5:
-					TokenStartIndex = consumed + skipLength;
+					SetTokenStart(consumed + skipLength);
 					consumed += skipLength + offset + 1;
 					stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
 					stateFlags |= StateFlags.AfterValueOnLine;
 					NextLine();
 					return true;
 				case '#' when state == 2 || state == 4:
-					TokenStartIndex = consumed + skipLength;
+					SetTokenStart(consumed + skipLength);
 					valueEnd = consumed + skipLength + offset;
 					consumed += skipLength + offset;
 					stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1056,7 +1099,7 @@ public ref struct Utf8LysReader
 		// Accept end of file
 		if (state == 2 || state == 4)
 		{
-			TokenStartIndex = consumed + skipLength;
+			SetTokenStart(consumed + skipLength);
 			valueEnd = source.Length;
 			consumed = source.Length;
 			stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1086,7 +1129,7 @@ public ref struct Utf8LysReader
 		if (!ReadAfterDateTime(skipLength + offset, out int consumeAfter, out bool readNewLine))
 			return false;
 
-		TokenStartIndex = consumed + skipLength;
+		SetTokenStart(consumed + skipLength);
 		valueEnd = consumed + skipLength + offset;
 		consumed += skipLength + offset + consumeAfter;
 		stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1108,7 +1151,7 @@ public ref struct Utf8LysReader
 		if (!ReadAfterDateTime(skipLength + offset, out int consumeAfter, out bool readNewLine))
 			return false;
 
-		TokenStartIndex = consumed + skipLength;
+		SetTokenStart(consumed + skipLength);
 		valueEnd = consumed + skipLength + offset;
 		consumed += skipLength + offset + consumeAfter;
 		stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1130,7 +1173,7 @@ public ref struct Utf8LysReader
 		if (!ReadAfterDateTime(skipLength + offset, out int consumeAfter, out bool readNewLine))
 			return false;
 
-		TokenStartIndex = consumed + skipLength;
+		SetTokenStart(consumed + skipLength);
 		valueEnd = consumed + skipLength + offset;
 		consumed += skipLength + offset + consumeAfter;
 		stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
@@ -1841,20 +1884,11 @@ public ref struct Utf8LysReader
 	/// <summary>
 	/// Creates a <see cref="LysException"/> at the start of the current token.
 	/// </summary>
-	/// <remarks>
-	/// The reader has already moved past the token, possibly to a later line, so the position is
-	/// computed from <see cref="TokenStartIndex"/> instead of the current position. A quoted
-	/// string starts after its quote, so the position is moved back onto the quote.
-	/// </remarks>
 	private readonly LysException CreateValueException(string message, Exception? inner)
 	{
-		int tokenStart = TokenType == LysTokenType.StringValue ?
-			TokenStartIndex - 1 :
-			TokenStartIndex;
-		var (lineNumber, bytePositionInLine) = GetPosition(tokenStart);
 		return inner != null ?
-			new LysException(message, lineNumber, bytePositionInLine, inner) :
-			new LysException(message, lineNumber, bytePositionInLine);
+			new LysException(message, TokenLineNumber, TokenBytePositionInLine, inner) :
+			new LysException(message, TokenLineNumber, TokenBytePositionInLine);
 	}
 
 	/// <summary>
@@ -1872,24 +1906,11 @@ public ref struct Utf8LysReader
 		{
 			if (index + 1 >= source.Length || source[index + 1] != '\n')
 			{
-				var (lineNumber, bytePositionInLine) = GetPosition(index);
+				var (lineNumber, bytePositionInLine) = SourcePosition.FromIndex(source, index);
 				throw new LysException("Invalid line break.", lineNumber, bytePositionInLine);
 			}
 			int nextIndex = source[(index + 1)..].IndexOf((byte)'\r');
 			index = nextIndex != -1 ? index + 1 + nextIndex : -1;
 		}
-	}
-
-	/// <summary>
-	/// Returns the line number and byte position in the line of an index in the source, both
-	/// starting at 1.
-	/// </summary>
-	private readonly (int LineNumber, int BytePositionInLine) GetPosition(int index)
-	{
-		ReadOnlySpan<byte> beforeIndex = source[..index];
-		int lineStart = beforeIndex.LastIndexOf((byte)'\n') + 1;
-		if (lineStart == 0 && source.StartsWith("\uFEFF"u8))   // UTF-8 BOM
-			lineStart = 3;
-		return (beforeIndex.Count((byte)'\n') + 1, index - lineStart + 1);
 	}
 }

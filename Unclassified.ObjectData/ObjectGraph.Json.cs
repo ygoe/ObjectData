@@ -6,36 +6,53 @@ public abstract partial class ObjectGraph
 {
 	// reader is intentionally copied here (not `ref`) to have a branched-off reader
 	// (only works within limitations! see internal BitStack)
-	public static string? ReadTypeName(Utf8JsonReader reader)
+	public static string? ReadTypeName(Utf8JsonReader reader) => ReadTypeName(ref reader);
+
+	/// <summary>
+	/// Reads the type name of the object that starts at the current token, and leaves
+	/// <paramref name="reader"/> at the type name value, or at the end of the object if it has
+	/// none.
+	/// </summary>
+	/// <remarks>
+	/// Callers pass a copy of their reader, which can then report the position of the type name.
+	/// </remarks>
+	internal static string? ReadTypeName(ref Utf8JsonReader reader)
 	{
-		bool readNext = false;
+		if (!TryReadPropertyValue(ref reader, TypeNameProperty) ||
+			reader.TokenType == JsonTokenType.Null)
+		{
+			return null;
+		}
+		if (reader.TokenType != JsonTokenType.String)
+			throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for derived object type, expecting String.", reader.TokenStartIndex);
+		return reader.GetString();
+	}
+
+	/// <summary>
+	/// Moves <paramref name="reader"/> from the start of an object to the value of the property
+	/// <paramref name="propertyName"/> of that object.
+	/// </summary>
+	/// <returns>true if the property was found; false at the end of the object.</returns>
+	internal static bool TryReadPropertyValue(ref Utf8JsonReader reader, string propertyName)
+	{
 		while (reader.Read())
 		{
 			if (reader.TokenType == JsonTokenType.PropertyName &&
-				reader.GetString() == TypeNameProperty)
+				reader.GetString() == propertyName)
 			{
-				readNext = true;
+				return reader.Read();
 			}
-			else if (readNext)
-			{
-				if (reader.TokenType == JsonTokenType.Null)
-					break;
-				if (reader.TokenType != JsonTokenType.String)
-					// No line position available. :-( https://github.com/dotnet/runtime/issues/28482
-					throw new JsonException($"Unexpected JSON token {reader.TokenType} for derived object type, expecting String.", null, 0, reader.BytesConsumed);
-				return reader.GetString();
-			}
-			else if (reader.TokenType == JsonTokenType.StartObject ||
+			if (reader.TokenType == JsonTokenType.StartObject ||
 				reader.TokenType == JsonTokenType.StartArray)
 			{
 				reader.Skip();
 			}
 			else if (reader.TokenType == JsonTokenType.EndObject)
 			{
-				break;
+				return false;
 			}
 		}
-		return null;
+		return false;
 	}
 
 	public void ReadJson(ReadOnlySpan<byte> source)
@@ -44,11 +61,23 @@ public abstract partial class ObjectGraph
 		if (readCollectionName == null)
 			ThrowIfNotEmpty();
 
+		try
+		{
+			ReadJsonDocument(source);
+		}
+		catch (JsonSerializationException ex) when (ex.SourceIndex != null)
+		{
+			throw ex.WithPosition(source);
+		}
+	}
+
+	private void ReadJsonDocument(ReadOnlySpan<byte> source)
+	{
 		var reader = new Utf8JsonReader(source, new() { CommentHandling = JsonCommentHandling.Skip });
 		if (!reader.Read())
 			return;
 		if (reader.TokenType != JsonTokenType.StartObject)
-			throw new JsonException($"Unexpected JSON token {reader.TokenType} for object, expecting StartObject.", null, 0, reader.BytesConsumed);
+			throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for object, expecting StartObject.", reader.TokenStartIndex);
 
 		while (reader.Read())
 		{
@@ -61,7 +90,7 @@ public abstract partial class ObjectGraph
 					break;
 				default:
 					// Not reachable if the LysReader is working correctly
-					throw new JsonException($"Unexpected JSON token {reader.TokenType} for ObjectGraph, expecting PropertyName.", null, 0, reader.BytesConsumed);
+					throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for ObjectGraph, expecting PropertyName.", reader.TokenStartIndex);
 			}
 		}
 
@@ -120,18 +149,18 @@ public abstract partial class ObjectGraph
 	private void ReadCollection(ref Utf8JsonReader reader, string name)
 	{
 		if (readCollectionName != null && name != readCollectionName)
-			throw new JsonException($"Invalid collection name \"{name}\" in file {readFileName}.", null, 0, reader.BytesConsumed);
+			throw new JsonSerializationException($"Invalid collection name \"{name}\" in file {readFileName}.", reader.TokenStartIndex);
 
 		var collection = objectCollections.Values.FirstOrDefault(c => c.Name == name)
-			?? throw new JsonException($"Unknown collection name \"{name}\".", null, 0, reader.BytesConsumed);
+			?? throw new JsonSerializationException($"Unknown collection name \"{name}\".", reader.TokenStartIndex);
 
 		if (!reader.Read())
 			// Not reachable if the JsonReader is working correctly
-			throw new JsonException("Unexpected end of file.", null, 0, reader.BytesConsumed);
+			throw new JsonSerializationException("Unexpected end of file.", reader.TokenStartIndex);
 		if (reader.TokenType == JsonTokenType.Null)
 			return;
 		if (reader.TokenType != JsonTokenType.StartArray)
-			throw new JsonException($"Unexpected JSON token {reader.TokenType} for ObjectCollection, expecting StartArray.", null, 0, reader.BytesConsumed);
+			throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for ObjectCollection, expecting StartArray.", reader.TokenStartIndex);
 
 		while (reader.Read())
 		{
@@ -143,11 +172,11 @@ public abstract partial class ObjectGraph
 				case JsonTokenType.EndArray:
 					return;
 				default:
-					throw new JsonException($"Unexpected JSON token {reader.TokenType} for ObjectCollection item, expecting StartObject.", null, 0, reader.BytesConsumed);
+					throw new JsonSerializationException($"Unexpected JSON token {reader.TokenType} for ObjectCollection item, expecting StartObject.", reader.TokenStartIndex);
 			}
 		}
 		// Not reachable if the JsonReader is working correctly
-		throw new JsonException("Unexpected end of file.", null, 0, reader.BytesConsumed);
+		throw new JsonSerializationException("Unexpected end of file.", reader.TokenStartIndex);
 	}
 
 	public void WriteJson(Stream outputStream)

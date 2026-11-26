@@ -182,7 +182,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 			if (prop.IsCollection || prop.IsArray)
 			{
 				deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != JsonTokenType.StartArray)");
-				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting StartArray."", 0, reader.BytesConsumed);");
+				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting StartArray."", reader.TokenStartIndex);");
 
 				string addTarget;
 				if (prop.IsArray)
@@ -218,7 +218,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 						deserializeCode.AppendLineIndented(7, "}");
 						deserializeCode.AppendLineIndented(7, "catch (ArgumentException ex)");
 						deserializeCode.AppendLineIndented(7, "{");
-						deserializeCode.AppendLineIndented(8, @"throw new JsonSerializationException(ex.Message, 0, reader.BytesConsumed, ex);");
+						deserializeCode.AppendLineIndented(8, @"throw new JsonSerializationException(ex.Message, reader.TokenStartIndex, ex);");
 						deserializeCode.AppendLineIndented(7, "}");
 					}
 					else
@@ -266,7 +266,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 				}
 				deserializeCode.AppendLineIndented(6, "else");
 				deserializeCode.AppendLineIndented(6, "{");
-				deserializeCode.AppendLineIndented(7, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property item, expecting {expectedToken}."", 0, reader.BytesConsumed);");
+				deserializeCode.AppendLineIndented(7, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property item, expecting {expectedToken}."", reader.TokenStartIndex);");
 				deserializeCode.AppendLineIndented(6, "}");
 				deserializeCode.AppendLineIndented(5, "}");
 				if (prop.IsArray)
@@ -275,7 +275,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 			else if (prop.SerializeType == "IJsonSerializableObject" || prop.SerializeType == "Object")
 			{
 				deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != JsonTokenType.StartObject)");
-				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting StartObject."", 0, reader.BytesConsumed);");
+				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting StartObject."", reader.TokenStartIndex);");
 
 				if (prop.SerializeType == "IJsonSerializableObject")
 				{
@@ -287,7 +287,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 					deserializeCode.AppendLineIndented(5, "}");
 					deserializeCode.AppendLineIndented(5, "catch (ArgumentException ex)");
 					deserializeCode.AppendLineIndented(5, "{");
-					deserializeCode.AppendLineIndented(6, @"throw new JsonSerializationException(ex.Message, 0, reader.BytesConsumed, ex);");
+					deserializeCode.AppendLineIndented(6, @"throw new JsonSerializationException(ex.Message, reader.TokenStartIndex, ex);");
 					deserializeCode.AppendLineIndented(5, "}");
 				}
 				else
@@ -309,7 +309,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 				{
 					deserializeCode.AppendLineIndented(5, $@"if (reader.TokenType != JsonTokenType.{prop.SerializeType})");
 				}
-				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting {prop.SerializeType}."", 0, reader.BytesConsumed);");
+				deserializeCode.AppendLineIndented(6, $@"throw new JsonSerializationException($""Unexpected JSON token {{reader.TokenType}} for {prop.Name} property, expecting {prop.SerializeType}."", reader.TokenStartIndex);");
 
 				string readMethod = GetReadMethod(prop.Type);
 				deserializeCode.AppendIndent(5);

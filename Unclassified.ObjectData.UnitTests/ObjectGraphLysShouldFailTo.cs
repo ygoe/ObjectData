@@ -21,7 +21,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unexpected Lys token NumberValue for derived object type, expecting StringValue.",
-			2, 14);
+			2, 11);
 	}
 
 	[TestMethod]
@@ -36,12 +36,16 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Type name \"abc\" for base class \"Student\" not recognised.",
-			2, 5);
+			2, 11);
 	}
 
 	[TestMethod]
 	[DataRow("    field: \"unknown\"", "Invalid UniField value \"unknown\".", 12)]
 	[DataRow("    score: 1.5", "Invalid Int32 value 1.5.", 12)]
+	[DataRow(
+		"    score: \"x\"",
+		"Unexpected Lys token StringValue for Score property, expecting NumberValue.",
+		12)]
 	[DataRow("    score: 3000000000", "Value 3000000000 is out of range for Int32.", 12)]
 	public void ReadInvalidPropertyValue(string propertyLine, string message, int bytePositionInLine)
 	{
@@ -89,7 +93,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Duplicate key 1 in collection \"universities\".",
-			3, 5);
+			3, 9);
 	}
 
 	[TestMethod]
@@ -106,7 +110,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unexpected Lys token StartObject for derived object type, expecting StringValue.",
-			4, 1);
+			4, 7);
 	}
 
 	[TestMethod]
@@ -121,7 +125,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unexpected Lys token StartList for object, expecting StartObject.",
-			1, 3);
+			1, 1);
 	}
 
 	[TestMethod]
@@ -136,7 +140,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unexpected Lys token StartObject for ObjectCollection, expecting StartList.",
-			2, 1);
+			2, 3);
 	}
 
 	[TestMethod]
@@ -151,7 +155,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unexpected Lys token NumberValue for ObjectCollection item, expecting StartObject.",
-			2, 6);
+			2, 5);
 	}
 
 	[TestMethod]
@@ -168,7 +172,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			"Unknown collection name \"something\".",
-			4, 1);
+			3, 1);
 	}
 
 	[TestMethod]
@@ -185,7 +189,7 @@ public class ObjectGraphLysShouldFailTo
 		AssertLysException(
 			() => objectGraph.ReadFromLysFiles(tempDir.FullName),
 			"Invalid collection name \"students\" in file ",
-			2, 1);
+			1, 1);
 	}
 
 	private static void AssertLysException(Action action, string message, int lineNumber, int bytePositionInLine)

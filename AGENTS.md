@@ -49,6 +49,7 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 
 Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the deviations are listed in `docs/lys-vs-yaml.md`). Strings are always double-quoted (or `|` raw multi-line strings), booleans are `yes`/`no`, and there is no flow syntax, no anchors and no tags. Dates and times are unquoted ISO 8601. A UTC or local `DateTime` is written with its zone (`Z` for UTC), and `GetDateTime` returns a value with a zone as UTC and one without as `Unspecified`.
 - `Lys/Utf8LysReader.cs` is a hand-written, indentation-driven state machine, modelled on `Utf8JsonReader` (a ref struct, `Read()`, `TokenType`, `SkipCurrentLevel()`). The algorithm is documented in `docs/lys-parser.txt`. Reader errors throw `LysException` with line and byte position.
+- **Error positions:** an exception about a token reports where that token starts (`TokenLineNumber`/`TokenBytePositionInLine`), not `LineNumber`/`BytePositionInLine`, which may already be past it. Lines and byte positions start at 1 and the message ends with `(line X, col Y)` in both formats. JSON code throws `JsonSerializationException` with the token's `SourceIndex`, which `ObjectGraph.ReadJson` converts into line and byte position, because `Utf8JsonReader` knows no lines.
 - `docs/syntax.lys` is the annotated syntax reference and `docs/lys-vs-yaml.md` lists the restrictions.
 
 ## C# coding guidelines

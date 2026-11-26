@@ -68,6 +68,12 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 	/// </summary>
 	public required Func<TObject, TKey> KeySelector { get; init; }
 
+	/// <summary>
+	/// Gets the name of the key property in the serialized objects, which locates a duplicate key
+	/// in read data. This property will be set by generated code.
+	/// </summary>
+	public string? KeyField { get; init; }
+
 	public bool HasPartitioning => PartitionSelector != null;
 
 	public IList<string> Partitions =>
@@ -184,9 +190,10 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	void IObjectCollection.ReadObject(ref Utf8LysReader reader, string? readPartition)
 	{
-		int startLineNumber = reader.LineNumber;
-		int startBytePosition = reader.BytePositionInLine;
-		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
+		// Copies of the reader at the start of the object, to locate the type name and the key
+		var typeNameReader = reader;
+		var keyReader = reader;
+		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(ref typeNameReader) : null;
 		TObject item;
 		try
 		{
@@ -194,17 +201,26 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		}
 		catch (ArgumentException ex)
 		{
-			throw new LysException(ex.Message, reader.LineNumber, reader.BytePositionInLine, ex);
+			var errorReader = typeName != null ? typeNameReader : reader;
+			throw new LysException(
+				ex.Message,
+				errorReader.TokenLineNumber,
+				errorReader.TokenBytePositionInLine,
+				ex);
 		}
 		if (item is not ILysSerializableObject serializableObject)
 			throw new InvalidOperationException("The object type does not implement ILysSerializableObject.");
 		serializableObject.Deserialize(ref reader);
 		if (objects.ContainsKey(KeySelector(item)))
 		{
+			// At the start of the object if the key property cannot be found
+			var errorReader = keyReader;
+			if (KeyField != null && ObjectGraph.TryReadPropertyValue(ref keyReader, KeyField))
+				errorReader = keyReader;
 			throw new LysException(
 				GetDuplicateKeyMessage(item),
-				startLineNumber,
-				startBytePosition);
+				errorReader.TokenLineNumber,
+				errorReader.TokenBytePositionInLine);
 		}
 		AddInternal(item);
 
@@ -244,8 +260,10 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	void IObjectCollection.ReadObject(ref Utf8JsonReader reader, string? readPartition)
 	{
-		long startBytesConsumed = reader.BytesConsumed;
-		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(reader) : null;
+		// Copies of the reader at the start of the object, to locate the type name and the key
+		var typeNameReader = reader;
+		var keyReader = reader;
+		string? typeName = HasDerivedTypes ? ObjectGraph.ReadTypeName(ref typeNameReader) : null;
 		TObject item;
 		try
 		{
@@ -253,14 +271,22 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		}
 		catch (ArgumentException ex)
 		{
-			// No line position available. :-( https://github.com/dotnet/runtime/issues/28482
-			throw new JsonException(ex.Message, null, 0, reader.BytesConsumed, ex);
+			long errorIndex = typeName != null ?
+				typeNameReader.TokenStartIndex :
+				reader.TokenStartIndex;
+			throw new JsonSerializationException(ex.Message, errorIndex, ex);
 		}
 		if (item is not IJsonSerializableObject serializableObject)
 			throw new InvalidOperationException("The object type does not implement IJsonSerializableObject.");
 		serializableObject.Deserialize(ref reader);
 		if (objects.ContainsKey(KeySelector(item)))
-			throw new JsonException(GetDuplicateKeyMessage(item), null, 0, startBytesConsumed);
+		{
+			// At the start of the object if the key property cannot be found
+			long errorIndex = keyReader.TokenStartIndex;
+			if (KeyField != null && ObjectGraph.TryReadPropertyValue(ref keyReader, KeyField))
+				errorIndex = keyReader.TokenStartIndex;
+			throw new JsonSerializationException(GetDuplicateKeyMessage(item), errorIndex);
+		}
 		AddInternal(item);
 
 		if (PartitionSelector != null &&
