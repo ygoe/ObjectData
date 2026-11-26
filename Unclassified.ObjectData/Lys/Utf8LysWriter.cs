@@ -162,11 +162,7 @@ public class Utf8LysWriter
 			WriteRawStringValue(value);
 			return;
 		}
-		PrepareWriteValue();
-		WriteChar('"');
-		WriteText(EscapeString(value));
-		WriteChar('"');
-		state = State.AfterValue;
+		WriteQuotedStringValue(value);
 	}
 
 	public void WriteStringProperty(string propertyName, string? value)
@@ -178,15 +174,28 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a string value as raw string, or as quoted string if the reader could not read it
+	/// back unchanged from a raw string.
+	/// </summary>
+	/// <remarks>
+	/// The reader drops the trailing empty lines and the last line break of a raw string, and
+	/// trims the common indentation of all lines, so a value that ends with a space, tab or line
+	/// break, or whose lines all start with a space or tab, is written as quoted string.
+	/// </remarks>
 	public void WriteRawStringValue(string value)
 	{
+		if (!CanReadBackFromRawString(value))
+		{
+			WriteQuotedStringValue(value);
+			return;
+		}
 		PrepareWriteValue();
 		WriteChar('|');
 		WriteNewLine();
-		string trimmedValue = value.TrimEnd();
 		string indentation = new(options.IndentCharacter, options.IndentSize * usedLevels);
-		WriteText(indentation + trimmedValue.Replace("\n", "\n" + indentation));
-		lineNumber += trimmedValue.Count(c => c == '\n');
+		WriteText(indentation + value.Replace("\n", "\n" + indentation));
+		lineNumber += value.Count(c => c == '\n');
 		WriteNewLine();
 	}
 
@@ -555,6 +564,15 @@ public class Utf8LysWriter
 		}
 	}
 
+	private void WriteQuotedStringValue(string value)
+	{
+		PrepareWriteValue();
+		WriteChar('"');
+		WriteText(EscapeString(value));
+		WriteChar('"');
+		state = State.AfterValue;
+	}
+
 	private void WriteChar(char ch)
 	{
 		outputStream.WriteByte((byte)ch);
@@ -591,6 +609,25 @@ public class Utf8LysWriter
 			written += 2;
 		}
 		pendingListStarts = 0;
+	}
+
+	/// <summary>
+	/// Indicates whether the reader returns the value unchanged when it is written as raw string.
+	/// </summary>
+	/// <remarks>
+	/// This must match the trimming in <see cref="Utf8LysReader"/> (<c>RawStringValueEnd</c> and
+	/// <c>GetLeastIndentation</c>).
+	/// </remarks>
+	private static bool CanReadBackFromRawString(string value)
+	{
+		if (value.Length == 0 || value[^1] is ' ' or '\t' or '\n' or '\r')
+			return false;
+		foreach (string line in value.Split('\n'))
+		{
+			if (line.Length == 0 || line[0] is not (' ' or '\t'))
+				return true;
+		}
+		return false;
 	}
 
 	private static string EscapeString(string str)

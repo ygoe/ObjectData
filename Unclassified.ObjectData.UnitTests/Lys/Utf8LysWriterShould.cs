@@ -155,6 +155,44 @@ public class Utf8LysWriterShould
 	}
 
 	[TestMethod]
+	[DataRow("a\nb", true)]
+	[DataRow("a\nb", false)]
+	[DataRow("a\nb\n", true)]
+	[DataRow("a\nb  ", true)]
+	[DataRow("a\n\nb", false)]
+	[DataRow("a\r\nb", false)]
+	[DataRow(" a\n b", true)]
+	[DataRow("a\n b\n\t\n", false)]
+	public void WriteMultiLineStringThatReadsBackUnchanged(string value, bool hasFollowingProperty)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new()
+		{
+			NewLine = "\n",
+			WriteMultiLineAsRawString = true
+		});
+
+		writer.StartObject();
+		writer.WriteStringProperty("key", value);
+		if (hasFollowingProperty)
+			writer.WriteStringProperty("next", "x");
+		writer.EndObjectOrList();
+
+		var reader = new Utf8LysReader(stream.ToArray(), new LysReaderOptions());
+		string? readValue = null;
+		while (reader.Read())
+		{
+			if (reader.TokenType is LysTokenType.StringValue or LysTokenType.RawStringValue)
+			{
+				readValue = reader.GetString();
+				break;
+			}
+		}
+
+		Assert.AreEqual(value, readValue);
+	}
+
+	[TestMethod]
 	public void WriteIntegerNumber()
 	{
 		var stream = new MemoryStream();

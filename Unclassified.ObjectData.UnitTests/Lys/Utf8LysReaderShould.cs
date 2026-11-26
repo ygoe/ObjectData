@@ -311,6 +311,28 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	public void ReadRawStringWithEmptyLineInMiddle()
+	{
+		string source = ToCrLf("""
+			key: |
+			  Line 1
+
+			  Line 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(1, 1, LysTokenType.PropertyName, "key"),
+			(4, 1, LysTokenType.RawStringValue, "Line 1\r\n\r\nLine 2"),
+			(4, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
 	public void ReadRawStringWithTrailingNewLine()
 	{
 		string source = ToCrLf("""
@@ -323,7 +345,7 @@ public class Utf8LysReaderShould
 		[
 			(1, 1, LysTokenType.StartObject, null),
 			(1, 1, LysTokenType.PropertyName, "key"),
-			(5, 1, LysTokenType.RawStringValue, "Line 1\r\nLine 2\r\nLine 3\r\n"),
+			(5, 1, LysTokenType.RawStringValue, "Line 1\r\nLine 2\r\nLine 3"),
 			(5, 0, LysTokenType.EndObjectOrList, null),
 		];
 
@@ -373,6 +395,31 @@ public class Utf8LysReaderShould
 			(1, 1, LysTokenType.StartObject, null),
 			(1, 1, LysTokenType.PropertyName, "key"),
 			(5, 1, LysTokenType.RawStringValue, "Line 1\r\nLine 2\r\nLine 3"),
+			(5, 1, LysTokenType.PropertyName, "key2"),
+			(5, 1, LysTokenType.NumberValue, "2"),
+			(5, 0, LysTokenType.EndObjectOrList, null),
+		];
+
+		var tokens = RunReader(source);
+
+		CollectionAssert.AreEqual(expectedTokens, tokens);
+	}
+
+	[TestMethod]
+	public void ReadRawStringWithTrailingEmptyLinesAndFollowingContent()
+	{
+		string source = ToCrLf("""
+			key: |
+			  Line 1
+
+
+			key2: 2
+			""");
+		List<(int LineNumber, int CurrentDepth, LysTokenType TokenType, string? StringValue)> expectedTokens =
+		[
+			(1, 1, LysTokenType.StartObject, null),
+			(1, 1, LysTokenType.PropertyName, "key"),
+			(5, 1, LysTokenType.RawStringValue, "Line 1"),
 			(5, 1, LysTokenType.PropertyName, "key2"),
 			(5, 1, LysTokenType.NumberValue, "2"),
 			(5, 0, LysTokenType.EndObjectOrList, null),

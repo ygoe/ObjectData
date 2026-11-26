@@ -274,6 +274,36 @@ public ref struct Utf8LysReader
 		throw new InvalidOperationException("The current position is not immediately after a line break.");
 
 	/// <summary>
+	/// The end of the current raw string value, before its trailing empty lines and its last line
+	/// break.
+	/// </summary>
+	/// <remarks>
+	/// Lines that contain only spaces and tabs count as empty. The value ends at the current
+	/// position, which is either the start of the line after the raw string or the end of the
+	/// source.
+	/// </remarks>
+	private readonly int RawStringValueEnd
+	{
+		get
+		{
+			int end = consumed;
+			while (end > TokenStartIndex)
+			{
+				int lastLineBreak = source[TokenStartIndex..end].LastIndexOf((byte)'\n');
+				int lineStart = TokenStartIndex + lastLineBreak + 1;
+				if (source[lineStart..end].IndexOfAnyExcept((byte)' ', (byte)'\t') != -1)
+					break;
+				if (lineStart == TokenStartIndex)
+					return TokenStartIndex;
+				end = lineStart - 1;
+				if (end > TokenStartIndex && source[end - 1] == '\r')
+					end--;
+			}
+			return end;
+		}
+	}
+
+	/// <summary>
 	/// Read the next Lys token from input source.
 	/// </summary>
 	/// <returns>true if the token was read successfully; false if there is no more data to read.</returns>
@@ -315,7 +345,7 @@ public ref struct Utf8LysReader
 		if (consumed >= source.Length && stateFlags.HasFlag(StateFlags.InRawString))
 		{
 			stateFlags &= ~StateFlags.InRawString;
-			return SetToken(LysTokenType.RawStringValue, EndOfLastLine, false);
+			return SetToken(LysTokenType.RawStringValue, RawStringValueEnd, false);
 		}
 		if (IsAtBeginningOfLine && !stateFlags.HasFlag(StateFlags.SkipLineStart))
 		{
@@ -332,7 +362,7 @@ public ref struct Utf8LysReader
 				if (indentation <= previousLineIndentation)
 				{
 					stateFlags &= ~StateFlags.InRawString;
-					return SetToken(LysTokenType.RawStringValue, EndOfLastLine, false);
+					return SetToken(LysTokenType.RawStringValue, RawStringValueEnd, false);
 				}
 				SkipLine();
 				goto lineStart;
@@ -1502,7 +1532,7 @@ public ref struct Utf8LysReader
 				if (lineStart >= newLineIndex)
 				{
 					lineStart = newLineIndex;
-					if (newLineIndex > 0 && source[read + newLineIndex - 1] == '\r')
+					if (newLineIndex > read && source[newLineIndex - 1] == '\r')
 						lineStart--;
 				}
 				source[lineStart..(newLineIndex + 1)].CopyTo(destination[written..]);
