@@ -45,4 +45,31 @@ public abstract partial class ObjectGraph
 			}
 		}
 	}
+
+	/// <summary>
+	/// Writes a file through a temporary file that replaces it only after
+	/// <paramref name="write"/> has completed.
+	/// </summary>
+	/// <remarks>
+	/// If <paramref name="write"/> throws, the existing file stays unchanged. The temporary file is
+	/// in the same directory so that the move doesn't copy across volumes. Its extension
+	/// <c>.tmp</c> keeps it out of the file patterns that read and delete collection files.
+	/// </remarks>
+	private static void WriteFileAtomically(string fileName, Action<Stream> write)
+	{
+		string tempFileName = fileName + ".tmp";
+		try
+		{
+			using (var fileStream = File.Create(tempFileName))
+			{
+				write(fileStream);
+			}
+			File.Move(tempFileName, fileName, overwrite: true);
+		}
+		catch
+		{
+			File.Delete(tempFileName);
+			throw;
+		}
+	}
 }

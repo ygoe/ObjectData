@@ -1828,14 +1828,18 @@ public class Utf8LysReaderShould
 				{
 					LysTokenType.BooleanValue => reader.GetBoolean().ToString(),
 					LysTokenType.Comment => reader.GetString(),
-					LysTokenType.DateTimeValue => reader.GetDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff"),
-					LysTokenType.DateTimeOffsetValue => reader.GetDateTimeOffset().ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffK"),
-					LysTokenType.DateValue => reader.GetDate().ToString("yyyy-MM-dd"),
+					LysTokenType.DateTimeValue => reader.GetDateTime()
+						.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff", CultureInfo.InvariantCulture),
+					LysTokenType.DateTimeOffsetValue => reader.GetDateTimeOffset()
+						.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffK", CultureInfo.InvariantCulture),
+					LysTokenType.DateValue => reader.GetDate()
+						.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
 					LysTokenType.NumberValue => reader.GetDouble().ToString(CultureInfo.InvariantCulture),
 					LysTokenType.PropertyName => reader.GetString(),
 					LysTokenType.RawStringValue => reader.GetString(),
 					LysTokenType.StringValue => reader.GetString(),
-					LysTokenType.TimeValue => reader.GetTime().ToString("HH:mm:ss.ffffff"),
+					LysTokenType.TimeValue => reader.GetTime()
+						.ToString("HH:mm:ss.ffffff", CultureInfo.InvariantCulture),
 					_ => null
 				}));
 		}

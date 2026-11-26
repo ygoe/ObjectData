@@ -1,8 +1,33 @@
+using System.Diagnostics;
+
 namespace Unclassified.ObjectData.UnitTests;
 
 [TestClass]
 public class ObjectCollectionShouldFailTo
 {
+	[TestMethod]
+	[DataRow("Indexer")]
+	[DataRow("IDictionary.Add")]
+	[DataRow("ICollection.Add")]
+	public void AddItemWithDifferentKey(string accessPath)
+	{
+		var objectGraph = new MyObjectGraph();
+		var dictionary = (IDictionary<int, University>)objectGraph.Universities;
+		var uni = new University { Id = 1, Name = "Uni 1" };
+		Action add = accessPath switch
+		{
+			"Indexer" => () => dictionary[5] = uni,
+			"IDictionary.Add" => () => dictionary.Add(5, uni),
+			"ICollection.Add" => () => dictionary.Add(new KeyValuePair<int, University>(5, uni)),
+			_ => throw new UnreachableException()
+		};
+
+		Assert.ThrowsExactly<ArgumentException>(add);
+
+		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.IsFalse(((IObjectCollection)objectGraph.Universities).IsModified);
+	}
+
 	[TestMethod]
 	public void AddItemWithDuplicateKey()
 	{

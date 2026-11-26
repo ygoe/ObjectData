@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -414,5 +415,85 @@ public class ObjectGraphJsonShould
 
 		Assert.IsFalse(collection.IsModified);
 		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+	}
+
+	[TestMethod, DoNotParallelize]
+	[DataRow("fi-FI")]
+	[DataRow("th-TH")]
+	public void WriteDateAndTimeIndependentOfCulture(string cultureName)
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Students.Add(new StudentWithBirthDate
+		{
+			Id = 1,
+			BirthDate = new DateOnly(2001, 2, 3),
+			BirthTime = new TimeOnly(4, 5, 6, 7, 8)
+		});
+		var stream = new MemoryStream();
+
+		CultureInfo originalCulture = CultureInfo.CurrentCulture;
+		try
+		{
+			CultureInfo.CurrentCulture = new CultureInfo(cultureName);
+			objectGraph.WriteJson(stream);
+		}
+		finally
+		{
+			CultureInfo.CurrentCulture = originalCulture;
+		}
+
+		string json = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.Contains("\"birthDate\":\"2001-02-03\"", json);
+		Assert.Contains("\"birthTime\":\"04:05:06.0070080\"", json);
+	}
+
+	[TestMethod, DoNotParallelize]
+	[DataRow("fi-FI")]
+	[DataRow("th-TH")]
+	public void ReadDateAndTimeIndependentOfCulture(string cultureName)
+	{
+		string source = """
+			{
+			  "students": [{
+			    "id": 1,
+			    "type": "withBirthDate",
+			    "birthDate": "2001-02-03",
+			    "birthTime": "04:05:06.0070080"
+			  }]
+			}
+			""";
+		var objectGraph = new MyObjectGraph();
+
+		CultureInfo originalCulture = CultureInfo.CurrentCulture;
+		try
+		{
+			CultureInfo.CurrentCulture = new CultureInfo(cultureName);
+			objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+		}
+		finally
+		{
+			CultureInfo.CurrentCulture = originalCulture;
+		}
+
+		var student = (StudentWithBirthDate)objectGraph.Students[1];
+		Assert.AreEqual(new DateOnly(2001, 2, 3), student.BirthDate);
+		Assert.AreEqual(new TimeOnly(4, 5, 6, 7, 8), student.BirthTime);
+	}
+
+	[TestMethod]
+	public void KeepExistingFileWhenWriteFails()
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Courses.Add(new() { CourseId = "intro", Name = "Intro" });
+		objectGraph.WriteToJsonFiles(tempDir.FullName);
+		string fileName = Path.Combine(tempDir.FullName, "courses.json");
+		string writtenText = File.ReadAllText(fileName);
+		objectGraph.Courses.Add(new() { CourseId = "bad", Content = new JsonObject { ["a"] = double.NaN } });
+
+		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.WriteToJsonFiles(tempDir.FullName));
+
+		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
+		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
 	}
 }

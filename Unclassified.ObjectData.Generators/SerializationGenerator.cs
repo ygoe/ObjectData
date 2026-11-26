@@ -21,6 +21,7 @@ public class SerializationGenerator : IIncrementalGenerator
 			postInitializationContext.AddSource("SerializeHelpers.g.cs", SourceText.From("""
 				#nullable enable
 				using System;
+				using System.Globalization;
 				using System.Text.Json;
 				namespace Unclassified.ObjectData.Generated
 				{
@@ -122,26 +123,30 @@ public class SerializationGenerator : IIncrementalGenerator
 
 						public static void WriteString(this Utf8JsonWriter writer, string propertyName, DateOnly value)
 						{
-							writer.WriteString(propertyName, value.ToString("yyyy-MM-dd"));
+							writer.WriteString(
+								propertyName,
+								value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 						}
 
 						public static void WriteString(this Utf8JsonWriter writer, string propertyName, DateOnly? value)
 						{
 							if (value != null)
-								writer.WriteString(propertyName, ((DateOnly)value).ToString("yyyy-MM-dd"));
+								writer.WriteString(propertyName, (DateOnly)value);
 							else
 								writer.WriteNull(propertyName);
 						}
 
 						public static void WriteString(this Utf8JsonWriter writer, string propertyName, TimeOnly value)
 						{
-							writer.WriteString(propertyName, value.ToString("HH:mm:ss.fffffff"));
+							writer.WriteString(
+								propertyName,
+								value.ToString("HH:mm:ss.fffffff", CultureInfo.InvariantCulture));
 						}
 
 						public static void WriteString(this Utf8JsonWriter writer, string propertyName, TimeOnly? value)
 						{
 							if (value != null)
-								writer.WriteString(propertyName, ((TimeOnly)value).ToString("HH:mm:ss.fffffff"));
+								writer.WriteString(propertyName, (TimeOnly)value);
 							else
 								writer.WriteNull(propertyName);
 						}
@@ -156,12 +161,12 @@ public class SerializationGenerator : IIncrementalGenerator
 
 						public static DateOnly GetDateOnly(this ref Utf8JsonReader reader)
 						{
-							return DateOnly.Parse(reader.GetString()!);
+							return DateOnly.Parse(reader.GetString()!, CultureInfo.InvariantCulture);
 						}
 
 						public static TimeOnly GetTimeOnly(this ref Utf8JsonReader reader)
 						{
-							return TimeOnly.Parse(reader.GetString()!);
+							return TimeOnly.Parse(reader.GetString()!, CultureInfo.InvariantCulture);
 						}
 					}
 				}

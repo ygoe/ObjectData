@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Unclassified.ObjectData.UnitTests;
 
@@ -432,5 +433,22 @@ public class ObjectGraphLysShould
 
 		Assert.IsFalse(collection.IsModified);
 		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+	}
+
+	[TestMethod]
+	public void KeepExistingFileWhenWriteFails()
+	{
+		using var tempDir = new TempDirectory();
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Courses.Add(new() { CourseId = "intro", Name = "Intro" });
+		objectGraph.WriteToLysFiles(tempDir.FullName);
+		string fileName = Path.Combine(tempDir.FullName, "courses.lys");
+		string writtenText = File.ReadAllText(fileName);
+		objectGraph.Courses.Add(new() { CourseId = "bad", Content = new JsonObject { [" a"] = 1 } });
+
+		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.WriteToLysFiles(tempDir.FullName));
+
+		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
+		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
 	}
 }

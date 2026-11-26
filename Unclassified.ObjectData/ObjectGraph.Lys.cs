@@ -197,15 +197,17 @@ public abstract partial class ObjectGraph
 
 	private static void WriteLysFile(IObjectCollection collection, string? partition, string fileName)
 	{
-		using var fileStream = File.Create(fileName);
-		var writer = new Utf8LysWriter(fileStream, new()
+		WriteFileAtomically(fileName, fileStream =>
 		{
-			WriteMultiLineAsRawString = true
+			var writer = new Utf8LysWriter(fileStream, new()
+			{
+				WriteMultiLineAsRawString = true
+			});
+			writer.StartObject();
+			writer.WritePropertyName(collection.Name);
+			collection.WriteObjects(writer, partition);
+			writer.EndObjectOrList();
+			writer.Flush();
 		});
-		writer.StartObject();
-		writer.WritePropertyName(collection.Name);
-		collection.WriteObjects(writer, partition);
-		writer.EndObjectOrList();
-		writer.Flush();
 	}
 }

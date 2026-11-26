@@ -214,12 +214,14 @@ public abstract partial class ObjectGraph
 
 	private static void WriteJsonFile(IObjectCollection collection, string? partition, string fileName)
 	{
-		using var fileStream = File.Create(fileName);
-		var writer = new Utf8JsonWriter(fileStream, new());
-		writer.WriteStartObject();
-		writer.WritePropertyName(collection.Name);
-		collection.WriteObjects(writer, partition);
-		writer.WriteEndObject();
-		writer.Flush();
+		WriteFileAtomically(fileName, fileStream =>
+		{
+			using var writer = new Utf8JsonWriter(fileStream, new());
+			writer.WriteStartObject();
+			writer.WritePropertyName(collection.Name);
+			collection.WriteObjects(writer, partition);
+			writer.WriteEndObject();
+			writer.Flush();
+		});
 	}
 }

@@ -276,6 +276,19 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		}
 	}
 
+	/// <summary>
+	/// Throws if <paramref name="key"/> differs from the key of <paramref name="item"/>.
+	/// </summary>
+	/// <remarks>
+	/// Items are written with the key from <see cref="KeySelector"/> and read back by it, so a
+	/// different dictionary key would produce duplicate or mismatched keys in the files.
+	/// </remarks>
+	private void CheckKey(TKey key, TObject item)
+	{
+		if (!key.Equals(KeySelector(item)))
+			throw new ArgumentException("The key does not match the key of the item.", nameof(key));
+	}
+
 	private void RaiseCollectionChanged(ObjectCollectionChangeType changeType, TObject? item = null)
 	{
 		CollectionChanged?.Invoke(this, new() { ChangeType = changeType, Item = item });
@@ -315,6 +328,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		get => objects[key];
 		set
 		{
+			CheckKey(key, value);
 			if (objects.TryGetValue(key, out var oldItem))
 			{
 				// The replaced item may be in a different partition than the new one
@@ -345,9 +359,9 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		return false;
 	}
 
-	[ExcludeFromCodeCoverage]
 	void IDictionary<TKey, TObject>.Add(TKey key, TObject value)
 	{
+		CheckKey(key, value);
 		objects.Add(key, value);
 		SetModified(value);
 		RaiseCollectionChanged(ObjectCollectionChangeType.Added, value);
@@ -367,6 +381,7 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 
 	void ICollection<KeyValuePair<TKey, TObject>>.Add(KeyValuePair<TKey, TObject> item)
 	{
+		CheckKey(item.Key, item.Value);
 		((ICollection<KeyValuePair<TKey, TObject>>)objects).Add(item);
 		SetModified(item.Value);
 		RaiseCollectionChanged(ObjectCollectionChangeType.Added, item.Value);
@@ -431,16 +446,26 @@ public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TK
 		objects.Values.CopyTo(array, arrayIndex);
 	}
 
+	/// <summary>
+	/// Removes the item from the collection.
+	/// </summary>
+	/// <remarks>
+	/// Like <see cref="Contains(TObject)"/>, this compares the items, not only their keys, so
+	/// another instance with the same key is not removed.
+	/// </remarks>
+	/// <returns>true if the item was removed; false if it was not in the collection.</returns>
 	public bool Remove(TObject item)
 	{
 		TKey key = KeySelector(item);
-		if (objects.Remove(key))
+		if (!objects.TryGetValue(key, out var storedItem) ||
+			!EqualityComparer<TObject>.Default.Equals(storedItem, item))
 		{
-			SetModified(item);
-			RaiseCollectionChanged(ObjectCollectionChangeType.Removed, item);
-			return true;
+			return false;
 		}
-		return false;
+		objects.Remove(key);
+		SetModified(storedItem);
+		RaiseCollectionChanged(ObjectCollectionChangeType.Removed, storedItem);
+		return true;
 	}
 
 	[ExcludeFromCodeCoverage]

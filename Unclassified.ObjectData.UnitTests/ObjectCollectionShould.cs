@@ -483,4 +483,24 @@ public class ObjectCollectionShould
 		readGraph.ReadFromLysFiles(tempDir.FullName);
 		Assert.AreEqual("New Uni 1", readGraph.Universities[1].Name);
 	}
+
+	[TestMethod]
+	public void KeepStoredItemWhenRemovingOtherInstanceWithSameKey()
+	{
+		var objectGraph = new MyObjectGraph();
+		objectGraph.Universities.PartitionSelector = u => u.Field.ToString().ToLowerInvariant();
+		var storedUni = new University { Id = 1, Field = UniField.Arts };
+		objectGraph.Universities.Add(storedUni);
+		var collection = (IObjectCollection)objectGraph.Universities;
+		collection.ModifiedPartitions.Clear();
+		int eventCount = 0;
+		objectGraph.Universities.CollectionChanged += (sender, args) => eventCount++;
+
+		bool isRemoved = objectGraph.Universities.Remove(new University { Id = 1, Field = UniField.Music });
+
+		Assert.IsFalse(isRemoved);
+		Assert.AreSame(storedUni, objectGraph.Universities[1]);
+		Assert.IsEmpty(collection.ModifiedPartitions);
+		Assert.AreEqual(0, eventCount);
+	}
 }
