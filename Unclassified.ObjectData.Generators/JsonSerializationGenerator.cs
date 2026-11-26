@@ -34,7 +34,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 				EquatableList<string> errors = [];
 
 				return new ClassModel(
-					Namespace: classSymbol.ContainingNamespace.ToDisplayString(),
+					Namespace: GetNamespaceName(classSymbol.ContainingNamespace),
 					Name: classSymbol.Name,
 					IsAbstract: classSymbol.IsAbstract,
 					BaseTypeIsGenerated: baseTypeIsGenerated,
@@ -418,7 +418,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 			using System.Text.Json;
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Generated;
-			namespace {{classModel.Namespace}};
+			{{FormatNamespaceDeclaration(classModel.Namespace)}}
 			partial class {{classModel.Name}} : IJsonSerializableObject{{resolvableInterface}}
 			{
 				void IJsonSerializableObject.Serialize(Utf8JsonWriter writer)

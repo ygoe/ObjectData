@@ -34,7 +34,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				EquatableList<string> errors = [];
 
 				return new ClassModel(
-					Namespace: classSymbol.ContainingNamespace.ToDisplayString(),
+					Namespace: GetNamespaceName(classSymbol.ContainingNamespace),
 					Name: classSymbol.Name,
 					IsAbstract: classSymbol.IsAbstract,
 					BaseTypeIsGenerated: baseTypeIsGenerated,
@@ -408,7 +408,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			{{FormatErrors(errors)}}
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Lys;
-			namespace {{classModel.Namespace}};
+			{{FormatNamespaceDeclaration(classModel.Namespace)}}
 			partial class {{classModel.Name}} : ILysSerializableObject{{resolvableInterface}}
 			{
 				void ILysSerializableObject.Serialize(Utf8LysWriter writer)

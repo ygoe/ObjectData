@@ -39,17 +39,28 @@ public class GeneratedConstructorShould
 	}
 
 	[TestMethod]
-	public void CompileWithoutDeclaredConstructor()
+	[DataRow("namespace TestNamespace;")]
+	[DataRow("")]
+	public void CompileGraphWithCollection(string namespaceDeclaration)
 	{
-		string source = """
+		string source = $$"""
+			using System.ComponentModel.DataAnnotations;
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Attributes;
 
-			namespace TestNamespace;
+			{{namespaceDeclaration}}
 
 			[GenerateInitialization]
 			public partial class TestGraph : ObjectGraph
 			{
+				public ObjectCollection<Item, int> Items { get; }
+			}
+
+			[GenerateLysSerialization, GenerateJsonSerialization]
+			public partial class Item
+			{
+				[Key]
+				public int Id { get; set; }
 			}
 			""";
 

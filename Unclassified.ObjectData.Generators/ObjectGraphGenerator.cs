@@ -34,7 +34,7 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 				EquatableList<string> errors = [];
 
 				return new ObjectGraphModel(
-					Namespace: classSymbol.ContainingNamespace.ToDisplayString(),
+					Namespace: GetNamespaceName(classSymbol.ContainingNamespace),
 					Name: classSymbol.Name,
 					HasParameterlessConstructor: hasParameterlessConstructor,
 					HasInitializeMethod: hasInitializeMethod,
@@ -95,7 +95,7 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 			using System.Collections.Generic;
 			using Unclassified.ObjectData;
 			using Unclassified.ObjectData.Lys;
-			namespace {{objectGraphModel.Namespace}};
+			{{FormatNamespaceDeclaration(objectGraphModel.Namespace)}}
 			partial class {{objectGraphModel.Name}}
 			{
 				public {{objectGraphModel.Name}}()
@@ -107,7 +107,10 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 			}
 			""", Encoding.UTF8);
 
-		context.AddSource($"{objectGraphModel.Namespace}.{objectGraphModel.Name}.g.cs", sourceText);
+		string hintName = objectGraphModel.Namespace != "" ?
+			$"{objectGraphModel.Namespace}.{objectGraphModel.Name}.g.cs" :
+			$"{objectGraphModel.Name}.g.cs";
+		context.AddSource(hintName, sourceText);
 	}
 
 	private static EquatableList<ObjectCollectionModel> GetProperties(
