@@ -47,6 +47,10 @@ public class ObjectGraphLysShouldFailTo
 		"Unexpected Lys token StringValue for Score property, expecting NumberValue.",
 		12)]
 	[DataRow("    score: 3000000000", "Value 3000000000 is out of range for Int32.", 12)]
+	[DataRow(
+		"    score: |\n      raw",
+		"Unexpected Lys token RawStringValue for Score property, expecting NumberValue.",
+		12)]
 	public void ReadInvalidPropertyValue(string propertyLine, string message, int bytePositionInLine)
 	{
 		string source = $"""

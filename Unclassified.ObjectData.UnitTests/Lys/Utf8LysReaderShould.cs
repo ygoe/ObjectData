@@ -1603,6 +1603,26 @@ public class Utf8LysReaderShould
 	}
 
 	[TestMethod]
+	[DataRow("key: |\n  text", 1, 6)]
+	[DataRow("key: | # comment\n  text", 1, 6)]
+	[DataRow("a: 1\nkey:   |\n  text\nb: 2", 2, 8)]
+	[DataRow("- |\n  text", 1, 3)]
+	public void ReportRawStringPositionAtPipe(
+		string source,
+		int expectedLineNumber,
+		int expectedBytePositionInLine)
+	{
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), new() { SkipComments = true });
+		while (reader.Read() && reader.TokenType != LysTokenType.RawStringValue)
+		{
+		}
+
+		Assert.AreEqual(LysTokenType.RawStringValue, reader.TokenType);
+		Assert.AreEqual(expectedLineNumber, reader.TokenLineNumber);
+		Assert.AreEqual(expectedBytePositionInLine, reader.TokenBytePositionInLine);
+	}
+
+	[TestMethod]
 	[DataRow("2001-02-03T04:05:06Z", "2001-02-03T04:05:06", DateTimeKind.Utc)]
 	[DataRow("2001-02-03T04:05:06", "2001-02-03T04:05:06", DateTimeKind.Unspecified)]
 	[DataRow("2001-02-03", "2001-02-03T00:00:00", DateTimeKind.Unspecified)]

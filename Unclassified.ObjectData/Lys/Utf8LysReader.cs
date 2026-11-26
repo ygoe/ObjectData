@@ -220,6 +220,9 @@ public ref struct Utf8LysReader
 	private LysTokenType tokenType;
 	private int tokenLineNumber = 1;
 	private int tokenLineStartIndex;
+	// Position of the pipe of the current raw string, which its value doesn't include
+	private int rawStringPipeLineNumber;
+	private int rawStringPipeBytePositionInLine;
 
 	/// <summary>
 	/// Initializes a reader for a complete Lys document.
@@ -262,6 +265,7 @@ public ref struct Utf8LysReader
 	/// <remarks>
 	/// For quoted strings, this points after the start quote.
 	/// For comments, this points after the comment delimiter (i.e. '#').
+	/// For raw strings, this points into the first line of the text, not to the '|'.
 	/// </remarks>
 	public int TokenStartIndex { get; private set; }
 
@@ -275,20 +279,23 @@ public ref struct Utf8LysReader
 	/// </summary>
 	/// <remarks>
 	/// Exceptions about a token report this position, rather than <see cref="LineNumber"/>, which
-	/// may already be past the token.
+	/// may already be past the token. For raw strings, this is the line of the <c>|</c>.
 	/// </remarks>
-	public readonly int TokenLineNumber => tokenLineNumber;
+	public readonly int TokenLineNumber =>
+		TokenType == LysTokenType.RawStringValue ? rawStringPipeLineNumber : tokenLineNumber;
 
 	/// <summary>
 	/// Gets the byte position in its line that the last processed Lys token starts at, starting
 	/// with 1.
 	/// </summary>
 	/// <remarks>
-	/// For quoted strings, this is the position of the start quote.
+	/// For quoted strings, this is the position of the start quote, and for raw strings, the
+	/// position of the <c>|</c>.
 	/// </remarks>
 	public readonly int TokenBytePositionInLine =>
-		(TokenType == LysTokenType.StringValue ? TokenStartIndex - 1 : TokenStartIndex) -
-		tokenLineStartIndex + 1;
+		TokenType == LysTokenType.RawStringValue ? rawStringPipeBytePositionInLine :
+		TokenType == LysTokenType.StringValue ? TokenStartIndex - tokenLineStartIndex :
+		TokenStartIndex - tokenLineStartIndex + 1;
 
 	/// <summary>
 	/// Gets the number of the line the reader is currently at, starting with 1.
@@ -598,6 +605,8 @@ public ref struct Utf8LysReader
 		{
 			if (ReadPipe())
 			{
+				rawStringPipeLineNumber = lineNumber + 1;
+				rawStringPipeBytePositionInLine = consumed - lineStartIndex;
 				stateFlags &= ~StateFlags.ValuePendingAfterPropertyName;
 				stateFlags |= StateFlags.InRawString;
 				previousLineIndentation = lineIndentation;   // would not be set otherwise
