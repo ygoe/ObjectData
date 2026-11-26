@@ -8,6 +8,29 @@ namespace Unclassified.ObjectData.Lys;
 
 // Lys: Like YAML simplified (also Norwegian for "light")
 
+/// <summary>
+/// Reads UTF-8 encoded Lys text token by token, like <see cref="System.Text.Json.Utf8JsonReader"/>
+/// reads JSON.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Call <see cref="Read"/> to move to the next token, then check <see cref="TokenType"/> and get
+/// its value with one of the <c>Get…</c> methods. The document is an object or a list, which is
+/// returned as <see cref="LysTokenType.StartObject"/> or <see cref="LysTokenType.StartList"/>, and
+/// ends with <see cref="LysTokenType.EndObjectOrList"/>. An empty document has no tokens.
+/// </para>
+/// <para>
+/// The <c>Get…</c> methods throw an <see cref="InvalidOperationException"/> if the current token
+/// has a type that they cannot convert, and a <see cref="LysException"/> at the position of the
+/// token if its value is invalid or out of range for the requested type.
+/// </para>
+/// <para>
+/// The reader is a <c>ref struct</c> that holds the whole source. Pass it by <c>ref</c> to methods
+/// that read on; a copy is an independent reader that can scan ahead without moving the
+/// original one. At most 24 levels of objects and lists can be nested, with an indentation of up
+/// to 63 spaces or tabs.
+/// </para>
+/// </remarks>
 public ref struct Utf8LysReader
 {
 	[Flags]
@@ -198,16 +221,24 @@ public ref struct Utf8LysReader
 	private int tokenLineNumber = 1;
 	private int tokenLineStartIndex;
 
+	/// <summary>
+	/// Initializes a reader for a complete Lys document.
+	/// </summary>
+	/// <param name="source">The UTF-8 encoded Lys text, with or without a byte order mark.</param>
+	/// <param name="options">The options of the reader.</param>
 	public Utf8LysReader(ReadOnlySpan<byte> source, LysReaderOptions options)
 	{
 		this.source = source;
 		this.options = options;
 	}
 
+	/// <summary>
+	/// Gets the options that the reader was initialized with.
+	/// </summary>
 	public readonly LysReaderOptions Options => options;
 
 	/// <summary>
-	/// Gets the value of the last processed token as a <see cref="ReadOnlySpan{byte}"/> slice of
+	/// Gets the value of the last processed token as a <see cref="ReadOnlySpan{T}"/> slice of
 	/// the input text. If the token has no value, this is an empty span.
 	/// </summary>
 	public ReadOnlySpan<byte> ValueSpan { get; private set; }
@@ -329,9 +360,13 @@ public ref struct Utf8LysReader
 	}
 
 	/// <summary>
-	/// Read the next Lys token from input source.
+	/// Reads the next Lys token from the source.
 	/// </summary>
 	/// <returns>true if the token was read successfully; false if there is no more data to read.</returns>
+	/// <exception cref="LysException">
+	///   The source is not valid Lys at the next token. The exception reports the line and byte
+	///   position of the error.
+	/// </exception>
 	public bool Read()
 	{
 		if (consumed == 0)
@@ -1397,6 +1432,17 @@ public ref struct Utf8LysReader
 		return consumed + offset < source.Length && source[consumed + offset] == ch;
 	}
 
+	/// <summary>
+	/// Skips the rest of the current object or list.
+	/// </summary>
+	/// <remarks>
+	/// At a <see cref="LysTokenType.StartObject"/> or <see cref="LysTokenType.StartList"/> token,
+	/// this skips the object or list that it starts; at any other token, the one that the token is
+	/// in. The reader is then at the <see cref="LysTokenType.EndObjectOrList"/> token of that
+	/// level.
+	/// </remarks>
+	/// <returns>true if the end of the level was found; false if there is no more data to read.</returns>
+	/// <exception cref="LysException">The skipped data is not valid Lys.</exception>
 	public bool SkipCurrentLevel()
 	{
 		int initialLevels = usedLevels;
@@ -1412,6 +1458,14 @@ public ref struct Utf8LysReader
 	/// Returns the string value of the current Lys token. If the token type is
 	/// <see cref="LysTokenType.NullValue"/>, null is returned.
 	/// </summary>
+	/// <remarks>
+	/// Escape sequences in quoted strings are replaced, and the common indentation of a raw
+	/// string is removed. For a number, boolean, date or time token, this returns the text as it
+	/// is in the source.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   The token is the start or end of an object or list, or no token has been read.
+	/// </exception>
 	public readonly string? GetString()
 	{
 		if (TokenType == LysTokenType.NullValue)
@@ -1795,6 +1849,9 @@ public ref struct Utf8LysReader
 	/// <summary>
 	/// Returns the date and time value of the current Lys token.
 	/// </summary>
+	/// <remarks>
+	/// A value without a zone, including a date alone, is read in the local time zone.
+	/// </remarks>
 	public readonly DateTimeOffset GetDateTimeOffset()
 	{
 		if (TokenType != LysTokenType.DateTimeOffsetValue &&
@@ -1808,6 +1865,10 @@ public ref struct Utf8LysReader
 	/// <summary>
 	/// Returns the date value of the current Lys token.
 	/// </summary>
+	/// <remarks>
+	/// Of a date and time value, this returns the date as written, without converting it to
+	/// another zone.
+	/// </remarks>
 	public readonly DateOnly GetDate()
 	{
 		if (TokenType != LysTokenType.DateTimeOffsetValue &&
@@ -1826,6 +1887,10 @@ public ref struct Utf8LysReader
 	/// <summary>
 	/// Returns the time value of the current Lys token.
 	/// </summary>
+	/// <remarks>
+	/// Of a date and time value, this returns the time as written, without converting it to
+	/// another zone.
+	/// </remarks>
 	public readonly TimeOnly GetTime()
 	{
 		if (TokenType != LysTokenType.DateTimeOffsetValue &&
@@ -1845,7 +1910,9 @@ public ref struct Utf8LysReader
 	/// Returns the string value of the current Lys token as enum value, ignoring the case.
 	/// </summary>
 	/// <remarks>
-	/// A flags enum value is a comma-separated list of names.
+	/// A flags enum value is a comma-separated list of names. Since the case is ignored, this
+	/// reads the camelCase names that the generated serialization code writes. A number in the
+	/// string is accepted as the numeric value of the enum.
 	/// </remarks>
 	public readonly TEnum GetEnum<TEnum>()
 		where TEnum : struct, Enum

@@ -99,11 +99,18 @@ public class ObjectGraphGenerator : IIncrementalGenerator
 			{{FormatNamespaceDeclaration(objectGraphModel.Namespace)}}
 			partial class {{objectGraphModel.Name}}
 			{
+				/// <summary>
+				/// Initializes an empty object graph with all its collections.
+				/// </summary>
 				public {{objectGraphModel.Name}}()
 				{
 					{{collectionsCode}}
 				}
 
+				/// <summary>
+				/// Describes each collection by its serialized name: the name of its key property, whether
+				/// its items have derived types, and the collection that each reference property refers to.
+				/// </summary>
 				public Dictionary<string, (string KeyField, bool HasDerivedTypes, Dictionary<string, string> ReferenceFields)> CollectionInfo { get; } = [];
 			}
 			""", Encoding.UTF8);

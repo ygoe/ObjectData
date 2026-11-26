@@ -1,24 +1,49 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DebugSymbols>true</DebugSymbols>
     <DebugType>embedded</DebugType>
     <EmbedAllSources>true</EmbedAllSources>
     <NuGetAudit>true</NuGetAudit>
-    <NuGetAuditLevel>moderate</NuGetAuditLevel>
+
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageId>Unclassified.ObjectData</PackageId>
+    <Authors>Yves Goergen</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>An in-memory graph of keyed object collections, stored in Lys or JSON files</Description>
+    <Copyright>Yves Goergen</Copyright>
+    <PackageTags>object graph database lys json serialization</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/ygoe/ObjectData</RepositoryUrl>
   </PropertyGroup>
 
-  <!--<ItemGroup>
-    <InternalsVisibleTo Include="$(AssemblyName).UnitTests" />
-  </ItemGroup>-->
-  <!--<ItemGroup>
-    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
-      <_Parameter1>$(AssemblyName).UnitTests</_Parameter1>
-    </AssemblyAttribute>
-  </ItemGroup>-->
+  <ItemGroup>
+    <PackageReference Include="Unclassified.NetRevisionTask" Version="0.4.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <!-- The source generators are shipped in this package as an analyzer, not as a dependency -->
+  <ItemGroup>
+    <ProjectReference Include="..\Unclassified.ObjectData.Generators\Unclassified.ObjectData.Generators.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="AddGeneratorsToPackage" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="..\Unclassified.ObjectData.Generators\Unclassified.ObjectData.Generators.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="GeneratorAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(GeneratorAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>

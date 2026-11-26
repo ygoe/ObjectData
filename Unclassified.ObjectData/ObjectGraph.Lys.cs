@@ -4,6 +4,16 @@ namespace Unclassified.ObjectData;
 
 public abstract partial class ObjectGraph
 {
+	/// <summary>
+	/// Returns the type discriminator of the object that starts at the current token of
+	/// <paramref name="reader"/>, without moving that reader.
+	/// </summary>
+	/// <remarks>
+	/// The generated code calls this to create the right derived class before it reads an object.
+	/// The reader is passed by value, so the method scans ahead on a copy.
+	/// </remarks>
+	/// <returns>The value of the <see cref="TypeNameProperty"/> property; or null if it is missing or null.</returns>
+	/// <exception cref="LysException">The type discriminator is not a string.</exception>
 	// reader is intentionally copied here (not `ref`) to have a branched-off reader
 	public static string? ReadTypeName(Utf8LysReader reader) => ReadTypeName(ref reader);
 
@@ -54,6 +64,30 @@ public abstract partial class ObjectGraph
 		return false;
 	}
 
+	/// <summary>
+	/// Reads all collections from a Lys document into the empty graph.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The document is an object with a property per collection, named like the collection, that
+	/// holds the list of items. Collections that are missing in the document stay empty, and
+	/// properties of an item that its class doesn't have are ignored. Comments are skipped. After
+	/// all collections have been read, the references of
+	/// <see cref="Attributes.SerializeIdAttribute"/> properties are resolved.
+	/// </para>
+	/// <para>
+	/// Reading doesn't mark any collection as modified, except a partitioned one, see
+	/// <see cref="ObjectCollection{TObject, TKey}.PartitionSelector"/>. If reading fails, the
+	/// items read so far stay in the graph.
+	/// </para>
+	/// </remarks>
+	/// <param name="source">The UTF-8 encoded Lys document, with or without a byte order mark.</param>
+	/// <exception cref="InvalidOperationException">The graph already contains items.</exception>
+	/// <exception cref="LysException">
+	///   The document is not valid Lys, or doesn't match the graph, e.g. it has an unknown
+	///   collection name, a duplicate key, or a value of the wrong type. The exception reports the
+	///   line and byte position of the offending token.
+	/// </exception>
 	public void ReadLys(ReadOnlySpan<byte> source)
 	{
 		// ReadFromLysFiles reads each file through this method and checks the graph once itself
@@ -85,6 +119,30 @@ public abstract partial class ObjectGraph
 			ResolveReferences();
 	}
 
+	/// <summary>
+	/// Reads all collections from the Lys files in a directory into the empty graph.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Each collection is read from the file <c>&lt;collection&gt;.lys</c> and, if it has a
+	/// <see cref="ObjectCollection{TObject, TKey}.PartitionSelector"/>, from all files
+	/// <c>&lt;collection&gt;.&lt;partition&gt;.lys</c>, as <see cref="WriteToLysFiles"/> writes them.
+	/// Each file holds a document like <see cref="ReadLys"/> reads, with only that collection. A
+	/// missing file leaves its collection empty. The references between the collections are
+	/// resolved after all files have been read.
+	/// </para>
+	/// <para>
+	/// If reading fails, the items read so far stay in the graph.
+	/// </para>
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">The graph already contains items.</exception>
+	/// <exception cref="LysException">
+	///   A file is invalid, like for <see cref="ReadLys"/>, or contains another collection.
+	/// </exception>
+	/// <exception cref="IOException">A file cannot be read.</exception>
+	/// <exception cref="DirectoryNotFoundException">
+	///   The directory doesn't exist and the graph has a partitioned collection.
+	/// </exception>
 	public void ReadFromLysFiles(string directoryPath)
 	{
 		ThrowIfNotEmpty();
@@ -166,6 +224,24 @@ public abstract partial class ObjectGraph
 		throw new LysException("Unexpected end of file.", reader.TokenLineNumber, reader.TokenBytePositionInLine);
 	}
 
+	/// <summary>
+	/// Writes all collections as a single Lys document to a stream.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The document can be read back with <see cref="ReadLys"/>. Multi-line strings are written as
+	/// quoted strings with escaped line breaks, and lines end with
+	/// <see cref="Environment.NewLine"/>. The stream is flushed but not closed.
+	/// </para>
+	/// <para>
+	/// Writing resets the modified state of all collections, so a following
+	/// <see cref="WriteToLysFiles"/> only writes what has changed after this call.
+	/// </para>
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   An item type doesn't implement <see cref="ILysSerializableObject"/>, i.e. it doesn't have
+	///   <see cref="Attributes.GenerateLysSerializationAttribute"/>.
+	/// </exception>
 	public void WriteLys(Stream outputStream)
 	{
 		var writer = new Utf8LysWriter(outputStream, new());
@@ -181,6 +257,35 @@ public abstract partial class ObjectGraph
 		writer.Flush();
 	}
 
+	/// <summary>
+	/// Writes the modified collections to Lys files in a directory, one file per collection or
+	/// partition.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A collection is written to the file <c>&lt;collection&gt;.lys</c>. A collection with a
+	/// <see cref="ObjectCollection{TObject, TKey}.PartitionSelector"/> is written to one file per
+	/// partition, <c>&lt;collection&gt;.&lt;partition&gt;.lys</c>, and the files of its partitions
+	/// that have become empty and its unpartitioned file are deleted.
+	/// </para>
+	/// <para>
+	/// Only the files of modified collections and partitions are written, so the directory must hold
+	/// the files that the graph was read from or last written to; an unmodified collection is
+	/// not written at all. To write the whole graph to another directory, call
+	/// <see cref="ObjectCollection{TObject, TKey}.SetModified()"/> on each collection first. The
+	/// modified state of all collections is reset afterwards.
+	/// </para>
+	/// <para>
+	/// Each file is written to a temporary file <c>&lt;file&gt;.tmp</c> first that then replaces it,
+	/// so a failure leaves the existing file unchanged. Files that were written before the failure
+	/// are not restored. The directory must exist. Multi-line strings are written as raw strings.
+	/// </para>
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   An item type doesn't implement <see cref="ILysSerializableObject"/>, i.e. it doesn't have
+	///   <see cref="Attributes.GenerateLysSerializationAttribute"/>.
+	/// </exception>
+	/// <exception cref="IOException">A file cannot be written or deleted.</exception>
 	public void WriteToLysFiles(string directoryPath)
 	{
 		foreach (var collection in objectCollections.Values)

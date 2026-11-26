@@ -1,5 +1,8 @@
 namespace Unclassified.ObjectData.Lys;
 
+/// <summary>
+/// Defines the types of the tokens that <see cref="Utf8LysReader"/> reads.
+/// </summary>
 public enum LysTokenType
 {
 	/// <summary>
@@ -10,6 +13,9 @@ public enum LysTokenType
 	/// <summary>
 	/// The token is a comment.
 	/// </summary>
+	/// <remarks>
+	/// The reader doesn't return comments if <see cref="LysReaderOptions.SkipComments"/> is set.
+	/// </remarks>
 	Comment,
 
 	/// <summary>
@@ -25,6 +31,9 @@ public enum LysTokenType
 	/// <summary>
 	/// The token represents the end of an object or a list.
 	/// </summary>
+	/// <remarks>
+	/// Lys marks the end of a level only by indentation, so there is one token type for both.
+	/// </remarks>
 	EndObjectOrList,
 
 	/// <summary>
@@ -53,12 +62,12 @@ public enum LysTokenType
 	BooleanValue,
 
 	/// <summary>
-	/// The token is a date and time value.
+	/// The token is a date and time value without zone.
 	/// </summary>
 	DateTimeValue,
 
 	/// <summary>
-	/// The token is a date and time with offset value.
+	/// The token is a date and time value with a zone, <c>Z</c> or an offset like <c>+02:00</c>.
 	/// </summary>
 	DateTimeOffsetValue,
 

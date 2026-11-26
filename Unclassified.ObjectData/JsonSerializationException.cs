@@ -17,19 +17,33 @@ namespace Unclassified.ObjectData;
 /// Unlike in other <see cref="JsonException"/>s, both start at 1, like the positions of
 /// LysException and of text editors, and the message ends with them.
 /// </para>
+/// <para>
+/// Errors in the JSON syntax are reported by <see cref="Utf8JsonReader"/> with a plain
+/// <see cref="JsonException"/>, whose positions start at 0, so catch <see cref="JsonException"/>
+/// to handle all errors in JSON data.
+/// </para>
 /// </remarks>
 [ExcludeFromCodeCoverage(Justification = "Trivial code")]
 public class JsonSerializationException : JsonException
 {
+	/// <summary>
+	/// Initializes an exception without message and position.
+	/// </summary>
 	public JsonSerializationException()
 	{
 	}
 
+	/// <summary>
+	/// Initializes an exception without position.
+	/// </summary>
 	public JsonSerializationException(string message)
 		: base(message)
 	{
 	}
 
+	/// <summary>
+	/// Initializes an exception without position, caused by <paramref name="inner"/>.
+	/// </summary>
 	public JsonSerializationException(string message, Exception inner)
 		: base(message, inner)
 	{

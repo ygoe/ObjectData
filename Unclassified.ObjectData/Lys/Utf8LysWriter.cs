@@ -3,6 +3,23 @@ using System.Text;
 
 namespace Unclassified.ObjectData.Lys;
 
+/// <summary>
+/// Writes UTF-8 encoded Lys text to a stream, like <see cref="System.Text.Json.Utf8JsonWriter"/>
+/// writes JSON.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Start the document with <see cref="StartObject"/> or <see cref="StartList"/> and end each
+/// object and list with <see cref="EndObjectOrList"/>. In an object, write a property name
+/// followed by a value, or use the <c>Write…Property</c> methods, which do both. In a list, write
+/// only values. Writing in the wrong order throws an <see cref="InvalidOperationException"/>.
+/// </para>
+/// <para>
+/// The writer writes each value directly to the stream without buffering, so pass a stream that
+/// buffers, like <see cref="FileStream"/> or <see cref="MemoryStream"/>. Call <see cref="Flush"/>
+/// after the document is complete. The writer doesn't close the stream.
+/// </para>
+/// </remarks>
 public class Utf8LysWriter
 {
 	private enum State
@@ -24,6 +41,11 @@ public class Utf8LysWriter
 	private int usedLevels;
 	private int pendingListStarts;
 
+	/// <summary>
+	/// Initializes a writer that writes to <paramref name="outputStream"/>.
+	/// </summary>
+	/// <param name="outputStream">The stream to write to.</param>
+	/// <param name="options">The options of the writer, created with <c>new()</c>.</param>
 	public Utf8LysWriter(Stream outputStream, LysWriterOptions options)
 	{
 		this.outputStream = outputStream;
@@ -33,14 +55,29 @@ public class Utf8LysWriter
 		levels = new bool[options.MaxDepth];
 	}
 
+	/// <summary>
+	/// Gets the options that the writer was initialized with.
+	/// </summary>
 	public LysWriterOptions Options => options;
 
+	/// <summary>
+	/// Gets the number of bytes written so far.
+	/// </summary>
 	public int BytesWritten => written;
 
+	/// <summary>
+	/// Gets the number of the line that the writer is currently in, starting with 1.
+	/// </summary>
 	public int LineNumber => lineNumber + 1;
 
+	/// <summary>
+	/// Gets the byte position in the current line where the next byte is written, starting with 1.
+	/// </summary>
 	public int BytePositionInLine => written - lineStartIndex + 1;
 
+	/// <summary>
+	/// Gets the number of object or list nesting levels that are currently open.
+	/// </summary>
 	public int CurrentDepth => usedLevels;
 
 	private bool IsAtBeginningOfLine => written == lineStartIndex;
@@ -49,6 +86,13 @@ public class Utf8LysWriter
 
 	private bool IsInList => usedLevels > 0 && levels[usedLevels - 1];
 
+	/// <summary>
+	/// Writes a line break.
+	/// </summary>
+	/// <remarks>
+	/// The writer adds the line breaks that the format requires itself. An additional line break
+	/// writes an empty line, which the reader ignores, e.g. to separate parts of a document.
+	/// </remarks>
 	public void WriteNewLine()
 	{
 		outputStream.Write(newLine);
@@ -59,6 +103,20 @@ public class Utf8LysWriter
 		pendingListStarts = 0;
 	}
 
+	/// <summary>
+	/// Writes a comment that reaches to the end of the line.
+	/// </summary>
+	/// <remarks>
+	/// The comment is written as <c>#</c> followed by <paramref name="comment"/>, so include a
+	/// leading space in it if one should follow the <c>#</c>. A line break follows the comment.
+	/// </remarks>
+	/// <param name="comment">The text of the comment, without line breaks.</param>
+	/// <param name="spacePrefix">The spaces or tabs to write before the <c>#</c>, e.g. after a value.</param>
+	/// <param name="onSeparateLine">Whether to start a new line first if the current line isn't empty.</param>
+	/// <exception cref="ArgumentException">
+	///   <paramref name="comment"/> contains a line break, or <paramref name="spacePrefix"/>
+	///   contains other characters than white-space.
+	/// </exception>
 	public void WriteComment(string comment, string? spacePrefix = null, bool onSeparateLine = false)
 	{
 		// The reader ends a comment at the line break, so the rest would be read as data
@@ -79,6 +137,16 @@ public class Utf8LysWriter
 		WriteNewLine();
 	}
 
+	/// <summary>
+	/// Starts an object, as the document, as the value of a property, or as a list item.
+	/// </summary>
+	/// <remarks>
+	/// An empty object is written like a null value, as Lys has no syntax for it.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   No property name has been written in the current object, or the nesting would exceed
+	///   <see cref="LysWriterOptions.MaxDepth"/>.
+	/// </exception>
 	public void StartObject()
 	{
 		if (usedLevels >= levels.Length)
@@ -103,6 +171,16 @@ public class Utf8LysWriter
 		usedLevels++;
 	}
 
+	/// <summary>
+	/// Starts a list, as the document, as the value of a property, or as a list item.
+	/// </summary>
+	/// <remarks>
+	/// An empty list is written like a null value, as Lys has no syntax for it.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   No property name has been written in the current object, or the nesting would exceed
+	///   <see cref="LysWriterOptions.MaxDepth"/>.
+	/// </exception>
 	public void StartList()
 	{
 		if (usedLevels >= levels.Length)
@@ -127,6 +205,10 @@ public class Utf8LysWriter
 		usedLevels++;
 	}
 
+	/// <summary>
+	/// Ends the current object or list.
+	/// </summary>
+	/// <exception cref="InvalidOperationException">No object or list is open.</exception>
 	public void EndObjectOrList()
 	{
 		if (usedLevels <= 0)
@@ -137,6 +219,20 @@ public class Utf8LysWriter
 			WriteNewLine();
 	}
 
+	/// <summary>
+	/// Writes the name of a property in the current object, which a value or the start of an
+	/// object or list must follow.
+	/// </summary>
+	/// <remarks>
+	/// The name is written as it is. Writing the same name twice in an object is not detected.
+	/// </remarks>
+	/// <exception cref="ArgumentException">
+	///   The name contains a colon, double quote, pipe, hash or line break, or starts or ends with a
+	///   space or tab.
+	/// </exception>
+	/// <exception cref="InvalidOperationException">
+	///   No object is open, or the previous property has no value yet.
+	/// </exception>
 	public void WritePropertyName(string propertyName)
 	{
 		if (propertyName.IndexOfAny([':', '"', '|', '#', '\r', '\n']) != -1)
@@ -158,6 +254,18 @@ public class Utf8LysWriter
 		state = State.AfterPropertyName;
 	}
 
+	/// <summary>
+	/// Writes a string value as quoted string, with escape sequences for quotes, backslashes, line
+	/// breaks and tabs.
+	/// </summary>
+	/// <remarks>
+	/// With <see cref="LysWriterOptions.WriteMultiLineAsRawString"/>, a value with a line break is
+	/// written like with <see cref="WriteRawStringValue"/>.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	///   No value can be written here: no object or list is open, or no property name has been
+	///   written in the current object.
+	/// </exception>
 	public void WriteStringValue(string value)
 	{
 		if (options.WriteMultiLineAsRawString && value.Contains('\n'))
@@ -168,6 +276,9 @@ public class Utf8LysWriter
 		WriteQuotedStringValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a string value, or null, like <see cref="WriteStringValue"/>.
+	/// </summary>
 	public void WriteStringProperty(string propertyName, string? value)
 	{
 		WritePropertyName(propertyName);
@@ -203,6 +314,9 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a raw string value, or null, like <see cref="WriteRawStringValue"/>.
+	/// </summary>
 	public void WriteRawStringProperty(string propertyName, string? value)
 	{
 		WritePropertyName(propertyName);
@@ -212,6 +326,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value.
+	/// </summary>
 	public void WriteNumberValue(int value)
 	{
 		PrepareWriteValue();
@@ -219,12 +336,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, int value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, int? value)
 	{
 		WritePropertyName(propertyName);
@@ -234,6 +357,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value.
+	/// </summary>
 	public void WriteNumberValue(uint value)
 	{
 		PrepareWriteValue();
@@ -241,12 +367,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, uint value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, uint? value)
 	{
 		WritePropertyName(propertyName);
@@ -256,6 +388,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value.
+	/// </summary>
 	public void WriteNumberValue(long value)
 	{
 		PrepareWriteValue();
@@ -263,12 +398,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, long value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, long? value)
 	{
 		WritePropertyName(propertyName);
@@ -278,6 +419,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value.
+	/// </summary>
 	public void WriteNumberValue(ulong value)
 	{
 		PrepareWriteValue();
@@ -285,12 +429,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, ulong value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, ulong? value)
 	{
 		WritePropertyName(propertyName);
@@ -300,6 +450,14 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value in plain decimal notation.
+	/// </summary>
+	/// <remarks>
+	/// The value is written with the shortest digits that read back as the same value, never in
+	/// exponential notation. Infinity and NaN are written as <c>.inf</c>, <c>-.inf</c> and
+	/// <c>.nan</c>.
+	/// </remarks>
 	public void WriteNumberValue(float value)
 	{
 		PrepareWriteValue();
@@ -322,12 +480,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(float)"/>.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, float value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(float)"/>, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, float? value)
 	{
 		WritePropertyName(propertyName);
@@ -337,6 +501,7 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <inheritdoc cref="WriteNumberValue(float)"/>
 	public void WriteNumberValue(double value)
 	{
 		PrepareWriteValue();
@@ -359,12 +524,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(double)"/>.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, double value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(double)"/>, or null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, double? value)
 	{
 		WritePropertyName(propertyName);
@@ -374,6 +545,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a number value in plain decimal notation, without trailing zeros in the fraction.
+	/// </summary>
 	public void WriteNumberValue(decimal value)
 	{
 		PrepareWriteValue();
@@ -385,12 +559,19 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(decimal)"/>.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, decimal value)
 	{
 		WritePropertyName(propertyName);
 		WriteNumberValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a number value, like <see cref="WriteNumberValue(decimal)"/>, or
+	/// null.
+	/// </summary>
 	public void WriteNumberProperty(string propertyName, decimal? value)
 	{
 		WritePropertyName(propertyName);
@@ -400,6 +581,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a boolean value as <c>yes</c> or <c>no</c>.
+	/// </summary>
 	public void WriteBooleanValue(bool value)
 	{
 		PrepareWriteValue();
@@ -407,12 +591,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a boolean value, <c>yes</c> or <c>no</c>.
+	/// </summary>
 	public void WriteBooleanProperty(string propertyName, bool value)
 	{
 		WritePropertyName(propertyName);
 		WriteBooleanValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a boolean value, <c>yes</c> or <c>no</c>, or null.
+	/// </summary>
 	public void WriteBooleanProperty(string propertyName, bool? value)
 	{
 		WritePropertyName(propertyName);
@@ -428,7 +618,8 @@ public class Utf8LysWriter
 	/// </summary>
 	/// <remarks>
 	/// A UTC value is written with "Z" and a local value with the offset of the local time zone at
-	/// that time, so it reads back as the same instant.
+	/// that time, so it reads back as the same instant. Seconds and fractions of a second are only
+	/// written if they are not zero.
 	/// </remarks>
 	public void WriteDateTimeValue(DateTime value)
 	{
@@ -447,12 +638,19 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a date and time value, like <see cref="WriteDateTimeValue"/>.
+	/// </summary>
 	public void WriteDateTimeProperty(string propertyName, DateTime value)
 	{
 		WritePropertyName(propertyName);
 		WriteDateTimeValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a date and time value, like <see cref="WriteDateTimeValue"/>, or
+	/// null.
+	/// </summary>
 	public void WriteDateTimeProperty(string propertyName, DateTime? value)
 	{
 		WritePropertyName(propertyName);
@@ -462,6 +660,12 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a date and time value with its offset, or "Z" for UTC.
+	/// </summary>
+	/// <remarks>
+	/// Seconds and fractions of a second are only written if they are not zero.
+	/// </remarks>
 	public void WriteDateTimeOffsetValue(DateTimeOffset value)
 	{
 		string timeFormat =
@@ -477,12 +681,20 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a date and time value, like
+	/// <see cref="WriteDateTimeOffsetValue"/>.
+	/// </summary>
 	public void WriteDateTimeOffsetProperty(string propertyName, DateTimeOffset value)
 	{
 		WritePropertyName(propertyName);
 		WriteDateTimeOffsetValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a date and time value, like
+	/// <see cref="WriteDateTimeOffsetValue"/>, or null.
+	/// </summary>
 	public void WriteDateTimeOffsetProperty(string propertyName, DateTimeOffset? value)
 	{
 		WritePropertyName(propertyName);
@@ -492,6 +704,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a date value.
+	/// </summary>
 	public void WriteDateValue(DateOnly value)
 	{
 		PrepareWriteValue();
@@ -499,12 +714,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a date value.
+	/// </summary>
 	public void WriteDateProperty(string propertyName, DateOnly value)
 	{
 		WritePropertyName(propertyName);
 		WriteDateValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a date value, or null.
+	/// </summary>
 	public void WriteDateProperty(string propertyName, DateOnly? value)
 	{
 		WritePropertyName(propertyName);
@@ -514,6 +735,12 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a time value.
+	/// </summary>
+	/// <remarks>
+	/// Seconds and fractions of a second are only written if they are not zero.
+	/// </remarks>
 	public void WriteTimeValue(TimeOnly value)
 	{
 		string timeFormat =
@@ -525,12 +752,18 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a time value, like <see cref="WriteTimeValue"/>.
+	/// </summary>
 	public void WriteTimeProperty(string propertyName, TimeOnly value)
 	{
 		WritePropertyName(propertyName);
 		WriteTimeValue(value);
 	}
 
+	/// <summary>
+	/// Writes a property with a time value, like <see cref="WriteTimeValue"/>, or null.
+	/// </summary>
 	public void WriteTimeProperty(string propertyName, TimeOnly? value)
 	{
 		WritePropertyName(propertyName);
@@ -540,6 +773,9 @@ public class Utf8LysWriter
 			WriteNullValue();
 	}
 
+	/// <summary>
+	/// Writes a null value.
+	/// </summary>
 	public void WriteNullValue()
 	{
 		PrepareWriteValue();
@@ -547,17 +783,26 @@ public class Utf8LysWriter
 		state = State.AfterValue;
 	}
 
+	/// <summary>
+	/// Writes a property with a null value.
+	/// </summary>
 	public void WriteNullProperty(string propertyName)
 	{
 		WritePropertyName(propertyName);
 		WriteNullValue();
 	}
 
+	/// <summary>
+	/// Flushes the output stream.
+	/// </summary>
 	public void Flush()
 	{
 		outputStream.Flush();
 	}
 
+	/// <summary>
+	/// Flushes the output stream asynchronously.
+	/// </summary>
 	public Task FlushAsync(CancellationToken cancellationToken = default)
 	{
 		return outputStream.FlushAsync(cancellationToken);
