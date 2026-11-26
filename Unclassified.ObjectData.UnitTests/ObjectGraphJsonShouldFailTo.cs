@@ -162,6 +162,28 @@ public class ObjectGraphJsonShouldFailTo
 			"Unexpected JSON token StartObject for derived object type, expecting String.");
 	}
 
+	[TestMethod]
+	[DataRow("""{"universities":[{"id":1,"field":"unknown"}]}""", "Invalid UniField value \"unknown\".")]
+	[DataRow("""{"universities":[{"id":1,"score":1.5}]}""", "Invalid Int32 value 1.5.")]
+	[DataRow("""{"universities":[{"id":1,"score":3000000000}]}""", "Value 3000000000 is out of range for Int32.")]
+	[DataRow("""{"universities":[{"id":1.5}]}""", "Invalid Int32 value 1.5.")]
+	[DataRow("""{"students":[{"id":1,"externalIds":[1,-1.5]}]}""", "Invalid Int64 value -1.5.")]
+	[DataRow(
+		"""{"students":[{"id":1,"type":"withBirthDate","birthDate":"2024-13-45"}]}""",
+		"Invalid DateOnly value 2024-13-45.")]
+	[DataRow(
+		"""{"students":[{"id":1,"type":"withBirthDate","dateTime":"2024-13-45T00:00"}]}""",
+		"Invalid DateTime value 2024-13-45T00:00.")]
+	public void ReadInvalidPropertyValue(string source, string message)
+	{
+		var objectGraph = new MyObjectGraph();
+
+		var exception = Assert.ThrowsExactly<JsonSerializationException>(
+			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)));
+
+		Assert.StartsWith(message, exception.Message);
+	}
+
 	private static void AssertJsonException(Action action, string message)
 	{
 		try
