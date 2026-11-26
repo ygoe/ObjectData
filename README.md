@@ -72,7 +72,7 @@ All public instance properties with a getter and a setter are serialized, includ
 - other types with a custom converter (see below)
 - arrays and collection types like `List<T>` or `HashSet<T>` of the types above, but not lists of lists or dictionaries
 
-When an object is read, a property that is missing or null in the data is not assigned, so it keeps the value that the constructor or the property initializer has set. Properties in the data that the class doesn't have are ignored, and they are lost when the object is written again. **An empty list is written as null**, so initialize list properties (`= []`) if they should read back as empty lists instead of null.
+When an object is read, a property that is missing in the data is not assigned, so it keeps the value that the constructor or the property initializer has set. A null in the data sets a nullable property to null, even if its initial value is not null. A property that cannot hold null, and a list or array, keeps its initial value for null. Properties in the data that the class doesn't have are ignored, and they are lost when the object is written again. **An empty list is written as null**, so initialize list properties (`= []`) if they should read back as empty lists instead of null.
 
 A `DateTime` with `DateTimeKind.Utc` or `Local` is written with its zone, `Z` for UTC; a value with `Unspecified` kind is written without. On reading, a value with a zone becomes a UTC `DateTime` and one without stays `Unspecified`.
 
@@ -108,7 +108,7 @@ internal static class VersionSerializer
 }
 ```
 
-A single property can use another converter with `[SerializeWith<TConverter>]`, where `TConverter` has the same methods. For a list property, the methods convert a single item. A null value of a property is not passed to `Deserialize`; the property keeps its initial value.
+A single property can use another converter with `[SerializeWith<TConverter>]`, where `TConverter` has the same methods. For a list property, the methods convert a single item. A null value of a property is not passed to `Deserialize`; it sets a nullable property to null and leaves any other property at its initial value.
 
 A class from another library can also be written as a nested object with extension methods named `SerializeObject` and `DeserializeObject`, one pair per format, in the namespace of the class that has the property. The type needs a public parameterless constructor. `DeserializeObject` reads the properties of the object up to its end, like the generated code does:
 

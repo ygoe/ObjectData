@@ -42,6 +42,21 @@ public partial class University
 
 	public int? Score { get; set; }
 
+	/// <summary>
+	/// A nullable reference type property with a value that is not null initially.
+	/// </summary>
+	public string? Motto { get; set; } = "Initial motto";
+
+	/// <summary>
+	/// A nullable value type property with a value that is not null initially.
+	/// </summary>
+	public int? Rank { get; set; } = 1;
+
+	/// <summary>
+	/// A non-nullable reference type property with an initial value.
+	/// </summary>
+	public string Country { get; set; } = "Initial country";
+
 	public SupportedPatterns SupportedPatterns { get; set; }
 
 	public string[] Managers { get; set; } = [];

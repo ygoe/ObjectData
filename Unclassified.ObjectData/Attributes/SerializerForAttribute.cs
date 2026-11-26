@@ -10,7 +10,7 @@ namespace Unclassified.ObjectData.Attributes;
 /// supports directly: a number type, <see cref="string"/>, <see cref="bool"/>,
 /// <see cref="DateTime"/>, <see cref="DateTimeOffset"/>, <see cref="DateOnly"/> or
 /// <see cref="TimeOnly"/>. If <c>X</c> is nullable, null values in a list are passed to
-/// <c>Deserialize</c>; a null property value is not, and leaves the property unchanged.
+/// <c>Deserialize</c>; a null property value is not, and sets a nullable property to null.
 /// </para>
 /// <para>
 /// The class must be in the same assembly as the classes that use it. It only applies to a type

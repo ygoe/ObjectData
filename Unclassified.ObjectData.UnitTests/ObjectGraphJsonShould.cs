@@ -106,6 +106,81 @@ public class ObjectGraphJsonShould
 	}
 
 	[TestMethod]
+	public void ReadNullOverInitialValue()
+	{
+		string source = """
+			{
+			  "universities": [{
+			    "id": 1,
+			    "motto": null,
+			    "rank": null
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.IsNull(objectGraph.Universities[1].Motto);
+		Assert.IsNull(objectGraph.Universities[1].Rank);
+	}
+
+	[TestMethod]
+	public void KeepInitialValueOfNonNullablePropertyForNull()
+	{
+		string source = """
+			{
+			  "universities": [{
+			    "id": 1,
+			    "country": null
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual("Initial country", objectGraph.Universities[1].Country);
+	}
+
+	[TestMethod]
+	public void KeepInitialListForNull()
+	{
+		string source = """
+			{
+			  "universities": [{
+			    "id": 1,
+			    "managers": null
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.IsNotNull(objectGraph.Universities[1].Managers);
+		Assert.IsEmpty(objectGraph.Universities[1].Managers);
+	}
+
+	[TestMethod]
+	public void KeepInitialValueOfMissingProperty()
+	{
+		string source = """
+			{
+			  "universities": [{
+			    "id": 1
+			  }]
+			}
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
+
+		Assert.AreEqual("Initial motto", objectGraph.Universities[1].Motto);
+		Assert.AreEqual(1, objectGraph.Universities[1].Rank);
+	}
+
+	[TestMethod]
 	public void ReadFromFiles()
 	{
 		using var tempDir = new TempDirectory();

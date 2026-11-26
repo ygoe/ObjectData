@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Unclassified.ObjectData.Generators.Extensions;
+using Unclassified.ObjectData.Generators.Models;
 
 namespace Unclassified.ObjectData.Generators.Util;
 
@@ -32,6 +33,34 @@ internal static class StaticHelpers
 			capitalCount--;
 		return name.Substring(0, capitalCount).ToLowerInvariant() + name.Substring(capitalCount);
 	}
+
+	/// <summary>
+	/// Appends the branch that assigns null to a property for an explicit null in the data, after
+	/// the branch that reads a non-null value.
+	/// </summary>
+	/// <remarks>
+	/// A property that is missing in the data keeps its initial value, but an explicit null
+	/// overrides it, so that a null property reads back as null. A list or array keeps its initial
+	/// value for null as well, because an empty list is written as null. A property that cannot
+	/// hold null keeps its value too.
+	/// </remarks>
+	public static void AppendNullAssignment(StringBuilder deserializeCode, PropertyModel prop)
+	{
+		if (!prop.IsNullableProperty || prop.IsCollection || prop.IsArray)
+			return;
+		deserializeCode.AppendLineIndented(4, "else");
+		deserializeCode.AppendLineIndented(4, "{");
+		deserializeCode.AppendLineIndented(5, $"{prop.Name} = null;");
+		deserializeCode.AppendLineIndented(4, "}");
+	}
+
+	/// <summary>
+	/// Indicates whether a property of the type can hold null: a nullable value type, or a
+	/// reference type that is annotated as nullable.
+	/// </summary>
+	public static bool CanHoldNull(ITypeSymbol type) =>
+		type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+		type.NullableAnnotation == NullableAnnotation.Annotated;
 
 	public static string TrimGlobal(string name) =>
 		name.StartsWith("global::") ?

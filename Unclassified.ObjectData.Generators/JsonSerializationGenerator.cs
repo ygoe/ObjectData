@@ -324,6 +324,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 			}
 
 			deserializeCode.AppendLineIndented(4, "}");
+			AppendNullAssignment(deserializeCode, prop);
 			deserializeCode.AppendLineIndented(4, @"propertyName = """";");
 			deserializeCode.AppendIndented(3, "}");
 
@@ -582,6 +583,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 					IsEnum: isEnum,
 					IsEnumFlags: isEnumFlags,
 					IsNullable: isNullable,
+					IsNullableProperty: CanHoldNull(classProperty.Type),
 					IsCollection: isCollection,
 					IsArray: isArray,
 					Serializer: serializer));
@@ -603,6 +605,7 @@ public class JsonSerializationGenerator : IIncrementalGenerator
 					IsEnum: false,
 					IsEnumFlags: false,
 					IsNullable: false,
+					IsNullableProperty: false,
 					IsCollection: false,
 					IsArray: false,
 					Serializer: ""));
