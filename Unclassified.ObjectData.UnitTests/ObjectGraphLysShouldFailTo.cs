@@ -37,6 +37,26 @@ public class ObjectGraphLysShouldFailTo
 	}
 
 	[TestMethod]
+	[DataRow("    field: \"unknown\"", "Invalid UniField value \"unknown\".", 12)]
+	[DataRow("    score: 1.5", "Invalid Int32 value 1.5.", 12)]
+	[DataRow("    score: 3000000000", "Value 3000000000 is out of range for Int32.", 12)]
+	public void ReadInvalidPropertyValue(string propertyLine, string message, int bytePositionInLine)
+	{
+		string source = $"""
+			universities:
+			  - id: 1
+			{propertyLine}
+			    name: "Uni 1"
+			""";
+
+		var objectGraph = new MyObjectGraph();
+		AssertLysException(
+			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
+			message,
+			3, bytePositionInLine);
+	}
+
+	[TestMethod]
 	public void ReadRootList()
 	{
 		string source = """

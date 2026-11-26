@@ -61,6 +61,9 @@ public class Utf8LysWriter
 
 	public void WriteComment(string comment, string? spacePrefix = null, bool onSeparateLine = false)
 	{
+		// The reader ends a comment at the line break, so the rest would be read as data
+		if (comment.IndexOfAny(['\r', '\n']) != -1)
+			throw new ArgumentException("Comments cannot contain line breaks.", nameof(comment));
 		if (!IsAtBeginningOfLine && onSeparateLine)
 		{
 			WriteNewLine();
@@ -197,6 +200,7 @@ public class Utf8LysWriter
 		WriteText(indentation + value.Replace("\n", "\n" + indentation));
 		lineNumber += value.Count(c => c == '\n');
 		WriteNewLine();
+		state = State.AfterValue;
 	}
 
 	public void WriteRawStringProperty(string propertyName, string? value)
@@ -547,14 +551,22 @@ public class Utf8LysWriter
 
 	private void PrepareWriteValue()
 	{
+		if (usedLevels == 0)
+			throw new InvalidOperationException("No object or list started.");
+		if (IsInObject)
+		{
+			if (state == State.Start)
+				throw new InvalidOperationException("Property name required.");
+			if (state == State.AfterValue)
+				throw new InvalidOperationException("Value already written.");
+		}
+
 		if (IsInList)
 		{
 			if (!IsAtBeginningOfLine)
 				WriteNewLine();
 			WriteIndentation();
-			outputStream.WriteByte((byte)'-');
-			outputStream.WriteByte((byte)options.IndentCharacter);
-			written += 2;
+			WriteListDash();
 		}
 		else if (state == State.AfterPropertyName)
 		{
@@ -602,11 +614,31 @@ public class Utf8LysWriter
 		}
 		for (int i = 0; i < pendingListStarts; i++)
 		{
-			outputStream.WriteByte((byte)'-');
-			outputStream.WriteByte((byte)options.IndentCharacter);
-			written += 2;
+			WriteListDash();
 		}
 		pendingListStarts = 0;
+	}
+
+	/// <summary>
+	/// Writes the dash of a list item, padded to take the width of one indentation level.
+	/// </summary>
+	/// <remarks>
+	/// The padding aligns the item's content with the lines of the item's object below it. A tab
+	/// after the dash moves to the next tab stop, so tabs need the full indent size, while spaces
+	/// need one less for the dash. The reader accepts any whitespace after the dash.
+	/// </remarks>
+	private void WriteListDash()
+	{
+		int paddingLength = options.IndentCharacter == '\t' ?
+			options.IndentSize :
+			options.IndentSize - 1;
+		paddingLength = Math.Max(paddingLength, 1);
+		outputStream.WriteByte((byte)'-');
+		for (int i = 0; i < paddingLength; i++)
+		{
+			outputStream.WriteByte((byte)options.IndentCharacter);
+		}
+		written += 1 + paddingLength;
 	}
 
 	/// <summary>

@@ -307,6 +307,77 @@ public class Utf8LysReaderShouldFailTo
 		Assert.Fail("Expected InvalidOperationException was not thrown.");
 	}
 
+	[TestMethod]
+	[DataRow(nameof(Utf8LysReader.GetInt8), "300", "Value 300 is out of range for SByte.")]
+	[DataRow(nameof(Utf8LysReader.GetUInt8), "-1", "Value -1 is out of range for Byte.")]
+	[DataRow(nameof(Utf8LysReader.GetInt32), "1.5", "Invalid Int32 value 1.5.")]
+	[DataRow(nameof(Utf8LysReader.GetUInt64), "18446744073709551616", "Value 18446744073709551616 is out of range for UInt64.")]
+	[DataRow(nameof(Utf8LysReader.GetDate), "2024-13-45", "Invalid DateOnly value 2024-13-45.")]
+	[DataRow(nameof(Utf8LysReader.GetTime), "25:00:00", "Invalid TimeOnly value 25:00:00.")]
+	[DataRow(nameof(Utf8LysReader.GetEnum), "\"unknown\"", "Invalid DayOfWeek value \"unknown\".")]
+	public void ConvertValue(string getterName, string value, string message)
+	{
+		string source = ToCrLf($"""
+			a: 1
+			b: {value}
+			c: 2
+			""");
+		var reader = new Utf8LysReader(Encoding.UTF8.GetBytes(source), GetReaderOptions());
+		while (reader.Read() &&
+			!(reader.TokenType == LysTokenType.PropertyName && reader.GetString() == "b"))
+		{
+		}
+		reader.Read();   // Value token; the reader has moved on to the next line already
+
+		LysException? exception = null;
+		try
+		{
+			CallGetter(ref reader, getterName);
+		}
+		catch (LysException ex)
+		{
+			exception = ex;
+		}
+
+		Assert.IsNotNull(exception);
+		Assert.AreEqual($"{message} (line 2, col 4)", exception.Message);
+		Assert.AreEqual(2, exception.LineNumber);
+		Assert.AreEqual(4, exception.BytePositionInLine);
+	}
+
+	private static void CallGetter(ref Utf8LysReader reader, string getterName)
+	{
+		switch (getterName)
+		{
+			case nameof(Utf8LysReader.GetInt8):
+				reader.GetInt8();
+				break;
+			case nameof(Utf8LysReader.GetUInt8):
+				reader.GetUInt8();
+				break;
+			case nameof(Utf8LysReader.GetInt32):
+				reader.GetInt32();
+				break;
+			case nameof(Utf8LysReader.GetUInt64):
+				reader.GetUInt64();
+				break;
+			case nameof(Utf8LysReader.GetDate):
+				reader.GetDate();
+				break;
+			case nameof(Utf8LysReader.GetTime):
+				reader.GetTime();
+				break;
+			case nameof(Utf8LysReader.GetEnum):
+				reader.GetEnum<DayOfWeek>();
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(
+					nameof(getterName),
+					getterName,
+					"Unknown getter name.");
+		}
+	}
+
 	private static void AssertLysException(Action action, string message, int lineNumber, int bytePositionInLine)
 	{
 		try

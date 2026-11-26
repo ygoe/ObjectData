@@ -168,6 +168,16 @@ public class SerializationGenerator : IIncrementalGenerator
 						{
 							return TimeOnly.Parse(reader.GetString()!, CultureInfo.InvariantCulture);
 						}
+
+						// Mirrors Utf8LysReader.GetEnum
+						public static T GetEnum<T>(this ref Utf8JsonReader reader)
+							where T : struct, Enum
+						{
+							string text = reader.GetString()!;
+							if (Enum.TryParse(text, ignoreCase: true, out T value))
+								return value;
+							throw new JsonException($"Invalid {typeof(T).Name} value \"{text}\".");
+						}
 					}
 				}
 				""", Encoding.UTF8)));

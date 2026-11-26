@@ -12,8 +12,6 @@ public struct LysWriterOptions
 
 	public string NewLine { get; set; } = Environment.NewLine;
 
-	public string SpaceAfterDash { get; set; } = " ";
-
 	public int MaxDepth { get; set; } = 24;
 
 	public bool WriteMultiLineAsRawString { get; set; }

@@ -240,7 +240,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 					string readMethod = GetReadMethod(prop.Type);
 					deserializeCode.AppendIndent(7);
 					if (prop.IsEnum)
-						deserializeCode.AppendLine($@"{addTarget}.Add(Enum.Parse<{prop.RealType}>(reader.{readMethod}()!, ignoreCase: true));");
+						deserializeCode.AppendLine($@"{addTarget}.Add(reader.GetEnum<{prop.RealType}>());");
 					else if (prop.Serializer != "")
 						deserializeCode.AppendLine($@"{addTarget}.Add({prop.Serializer}.Deserialize(reader.{readMethod}()));");
 					else
@@ -310,7 +310,7 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				if (prop.SerializeId)
 					deserializeCode.AppendLine($@"{prop.Name}_Id = reader.{readMethod}()!;");
 				else if (prop.IsEnum)
-					deserializeCode.AppendLine($@"{prop.Name} = Enum.Parse<{prop.RealType}>(reader.{readMethod}()!, ignoreCase: true);");
+					deserializeCode.AppendLine($@"{prop.Name} = reader.GetEnum<{prop.RealType}>();");
 				else if (prop.Serializer != "")
 					deserializeCode.AppendLine($@"{prop.Name} = {prop.Serializer}.Deserialize(reader.{readMethod}()!);");
 				else

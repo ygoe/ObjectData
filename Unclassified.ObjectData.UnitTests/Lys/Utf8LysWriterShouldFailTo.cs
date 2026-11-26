@@ -112,6 +112,51 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("b"));
 	}
 
+	[TestMethod]
+	[DataRow("a\nb: 1")]
+	[DataRow("a\r\nb: 1")]
+	[DataRow("a\rb")]
+	public void WriteCommentWithLineBreak(string comment)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		writer.StartObject();
+		Assert.ThrowsExactly<ArgumentException>(() => writer.WriteComment(comment));
+	}
+
+	[TestMethod]
+	public void WriteValueOutsideObjectOrList()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WriteStringValue("x"));
+	}
+
+	[TestMethod]
+	public void WriteValueWithoutPropertyName()
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new());
+
+		writer.StartObject();
+		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WriteStringValue("x"));
+	}
+
+	[TestMethod]
+	[DataRow("x")]
+	[DataRow("line 1\nline 2")]
+	public void WriteSecondValueForProperty(string firstValue)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new() { WriteMultiLineAsRawString = true });
+
+		writer.StartObject();
+		writer.WriteStringProperty("a", firstValue);
+		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WriteStringValue("y"));
+	}
+
 	private static void CallStartMethod(Utf8LysWriter writer, string methodName)
 	{
 		switch (methodName)

@@ -264,6 +264,91 @@ public class Utf8LysWriterShould
 	}
 
 	[TestMethod]
+	[DataRow(' ', 2, "list:\n  - id: 1\n    n: 2\n  - 3\n")]
+	[DataRow(' ', 4, "list:\n    -   id: 1\n        n: 2\n    -   3\n")]
+	[DataRow(' ', 1, "list:\n - id: 1\n  n: 2\n - 3\n")]
+	[DataRow('\t', 1, "list:\n\t-\tid: 1\n\t\tn: 2\n\t-\t3\n")]
+	[DataRow('\t', 2, "list:\n\t\t-\t\tid: 1\n\t\t\t\tn: 2\n\t\t-\t\t3\n")]
+	public void WriteListItemDashPaddedToIndentSize(
+		char indentCharacter,
+		int indentSize,
+		string expectedLys)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new()
+		{
+			NewLine = "\n",
+			IndentCharacter = indentCharacter,
+			IndentSize = indentSize
+		});
+
+		writer.StartObject();
+		writer.WritePropertyName("list");
+		writer.StartList();
+		writer.StartObject();
+		writer.WriteNumberProperty("id", 1);
+		writer.WriteNumberProperty("n", 2);
+		writer.EndObjectOrList();
+		writer.WriteNumberValue(3);
+		writer.EndObjectOrList();
+		writer.EndObjectOrList();
+
+		string lys = Encoding.UTF8.GetString(stream.ToArray());
+		Assert.AreEqual(expectedLys, lys);
+	}
+
+	[TestMethod]
+	[DataRow(' ', 4)]
+	[DataRow('\t', 1)]
+	[DataRow('\t', 2)]
+	public void WriteListWithPaddedDashThatReadsBack(char indentCharacter, int indentSize)
+	{
+		var stream = new MemoryStream();
+		var writer = new Utf8LysWriter(stream, new()
+		{
+			NewLine = "\n",
+			IndentCharacter = indentCharacter,
+			IndentSize = indentSize
+		});
+
+		writer.StartObject();
+		writer.WritePropertyName("list");
+		writer.StartList();
+		writer.StartObject();
+		writer.WriteNumberProperty("id", 1);
+		writer.WriteNumberProperty("n", 2);
+		writer.EndObjectOrList();
+		writer.WriteNumberValue(3);
+		writer.EndObjectOrList();
+		writer.EndObjectOrList();
+
+		var reader = new Utf8LysReader(stream.ToArray(), new LysReaderOptions());
+		var tokens = new List<(int CurrentDepth, LysTokenType TokenType)>();
+		while (reader.Read())
+		{
+			tokens.Add((reader.CurrentDepth, reader.TokenType));
+		}
+
+		CollectionAssert.AreEqual(
+			new List<(int CurrentDepth, LysTokenType TokenType)>
+			{
+				(1, LysTokenType.StartObject),
+				(1, LysTokenType.PropertyName),
+				(2, LysTokenType.StartList),
+				(3, LysTokenType.StartObject),
+				(3, LysTokenType.PropertyName),
+				(3, LysTokenType.NumberValue),
+				(3, LysTokenType.PropertyName),
+				(3, LysTokenType.NumberValue),
+				(2, LysTokenType.EndObjectOrList),
+				(2, LysTokenType.NumberValue),
+				(1, LysTokenType.EndObjectOrList),
+				(0, LysTokenType.EndObjectOrList),
+			},
+			tokens);
+	}
+
+	[TestMethod]
 	[DataRow(0.1, "0.1")]
 	[DataRow(0.3, "0.3")]
 	[DataRow(0.1 + 0.2, "0.30000000000000004")]

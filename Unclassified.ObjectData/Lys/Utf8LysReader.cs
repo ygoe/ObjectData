@@ -1561,7 +1561,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return sbyte.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => sbyte.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1572,7 +1572,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return byte.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => byte.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1583,7 +1583,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return short.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => short.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1594,7 +1594,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return ushort.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => ushort.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1605,7 +1605,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return int.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => int.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1616,7 +1616,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return uint.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => uint.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1627,7 +1627,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return long.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => long.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1638,7 +1638,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return ulong.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => ulong.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1649,14 +1649,13 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		string str = Encoding.UTF8.GetString(ValueSpan);
-		return str switch
+		return ParseValue(static text => text switch
 		{
 			".inf" => float.PositiveInfinity,
 			"-.inf" => float.NegativeInfinity,
 			".nan" => float.NaN,
-			_ => float.Parse(str, CultureInfo.InvariantCulture)
-		};
+			_ => float.Parse(text, CultureInfo.InvariantCulture)
+		});
 	}
 
 	/// <summary>
@@ -1667,14 +1666,13 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		string str = Encoding.UTF8.GetString(ValueSpan);
-		return str switch
+		return ParseValue(static text => text switch
 		{
 			".inf" => double.PositiveInfinity,
 			"-.inf" => double.NegativeInfinity,
 			".nan" => double.NaN,
-			_ => double.Parse(str, CultureInfo.InvariantCulture)
-		};
+			_ => double.Parse(text, CultureInfo.InvariantCulture)
+		});
 	}
 
 	/// <summary>
@@ -1685,7 +1683,7 @@ public ref struct Utf8LysReader
 		if (TokenType != LysTokenType.NumberValue)
 			throw new InvalidOperationException($"Expected a number token, found a {TokenType} token.");
 
-		return decimal.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => decimal.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1722,7 +1720,7 @@ public ref struct Utf8LysReader
 			TokenType != LysTokenType.DateValue)
 			throw new InvalidOperationException($"Expected a date-time or date token, found a {TokenType} token.");
 
-		return DateTime.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => DateTime.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1735,7 +1733,7 @@ public ref struct Utf8LysReader
 			TokenType != LysTokenType.DateValue)
 			throw new InvalidOperationException($"Expected a date-time or date token, found a {TokenType} token.");
 
-		return DateTimeOffset.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1750,9 +1748,10 @@ public ref struct Utf8LysReader
 
 		// DateOnly.Parse does not understand offsets
 		if (TokenType == LysTokenType.DateTimeOffsetValue)
-			return DateOnly.FromDateTime(DateTimeOffset.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture).Date);
+			return ParseValue(static text =>
+				DateOnly.FromDateTime(DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).Date));
 
-		return DateOnly.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => DateOnly.Parse(text, CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
@@ -1767,8 +1766,73 @@ public ref struct Utf8LysReader
 
 		// TimeOnly.Parse does not understand offsets
 		if (TokenType == LysTokenType.DateTimeOffsetValue)
-			return TimeOnly.FromTimeSpan(DateTimeOffset.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture).TimeOfDay);
+			return ParseValue(static text =>
+				TimeOnly.FromTimeSpan(DateTimeOffset.Parse(text, CultureInfo.InvariantCulture).TimeOfDay));
 
-		return TimeOnly.Parse(Encoding.UTF8.GetString(ValueSpan), CultureInfo.InvariantCulture);
+		return ParseValue(static text => TimeOnly.Parse(text, CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>
+	/// Returns the string value of the current Lys token as enum value, ignoring the case.
+	/// </summary>
+	/// <remarks>
+	/// A flags enum value is a comma-separated list of names.
+	/// </remarks>
+	public readonly TEnum GetEnum<TEnum>()
+		where TEnum : struct, Enum
+	{
+		if (TokenType != LysTokenType.StringValue &&
+			TokenType != LysTokenType.RawStringValue)
+			throw new InvalidOperationException($"Expected a string token, found a {TokenType} token.");
+
+		string text = GetString()!;
+		if (Enum.TryParse(text, ignoreCase: true, out TEnum value))
+			return value;
+		throw CreateValueException($"Invalid {typeof(TEnum).Name} value \"{text}\".", null);
+	}
+
+	/// <summary>
+	/// Converts the text of the current token and reports a failed conversion with the position of
+	/// the token.
+	/// </summary>
+	private readonly T ParseValue<T>(Func<string, T> parse)
+	{
+		string text = Encoding.UTF8.GetString(ValueSpan);
+		try
+		{
+			return parse(text);
+		}
+		catch (FormatException ex)
+		{
+			throw CreateValueException($"Invalid {typeof(T).Name} value {text}.", ex);
+		}
+		catch (OverflowException ex)
+		{
+			throw CreateValueException($"Value {text} is out of range for {typeof(T).Name}.", ex);
+		}
+	}
+
+	/// <summary>
+	/// Creates a <see cref="LysException"/> at the start of the current token.
+	/// </summary>
+	/// <remarks>
+	/// The reader has already moved past the token, possibly to a later line, so the position is
+	/// computed from <see cref="TokenStartIndex"/> instead of the current position. A quoted
+	/// string starts after its quote, so the position is moved back onto the quote.
+	/// </remarks>
+	private readonly LysException CreateValueException(string message, Exception? inner)
+	{
+		int tokenStart = TokenType == LysTokenType.StringValue ?
+			TokenStartIndex - 1 :
+			TokenStartIndex;
+		ReadOnlySpan<byte> beforeToken = source[..tokenStart];
+		int tokenLineStart = beforeToken.LastIndexOf((byte)'\n') + 1;
+		if (tokenLineStart == 0 && source.StartsWith("\uFEFF"u8))   // UTF-8 BOM
+			tokenLineStart = 3;
+		int tokenLineNumber = beforeToken.Count((byte)'\n') + 1;
+		int tokenPosition = tokenStart - tokenLineStart + 1;
+		return inner != null ?
+			new LysException(message, tokenLineNumber, tokenPosition, inner) :
+			new LysException(message, tokenLineNumber, tokenPosition);
 	}
 }
