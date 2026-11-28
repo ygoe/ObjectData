@@ -253,3 +253,7 @@ Lys is “Like YAML, simplified”: mostly a subset of YAML 1.2.2 that a YAML pa
 - [docs/lys-vs-yaml.md](docs/lys-vs-yaml.md) lists the restrictions and deviations from YAML.
 
 `Utf8LysReader` and `Utf8LysWriter` read and write Lys token by token, like `Utf8JsonReader` and `Utf8JsonWriter` do for JSON. They can be used on their own, and in custom `SerializeObject` and `DeserializeObject` methods. The reader supports up to 24 nested levels.
+
+## License
+
+MIT license. Copyright Yves Goergen.
