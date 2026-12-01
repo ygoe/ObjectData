@@ -238,7 +238,7 @@ Object graphs and collections are not thread-safe. Synchronize access from sever
 
 Invalid data throws an exception that names the problem and ends with its position, `(line X, col Y)`, both starting at 1. The position is where the offending token starts; for a quoted string, its opening quote, and for a raw string, its `|`.
 
-- Lys: `LysException`, with `LineNumber` and `BytePositionInLine`. The generated code throws the derived `LysSerializationException` for values of the wrong type.
+- Lys: `LysException`, with `LineNumber` and `BytePositionInLine`. The generated code throws the derived `LysSerializationException` for property values of the wrong type and for values that cannot be converted, such as a number out of range or an unknown enum value.
 - JSON: `JsonSerializationException`, a `JsonException`, with `LineNumber` and `BytePositionInLine`. Syntax errors are reported by `Utf8JsonReader` with a plain `JsonException`, whose positions start at 0.
 
 The byte position counts bytes of the UTF-8 source, so it differs from the column in an editor if the line has non-ASCII characters before the error.

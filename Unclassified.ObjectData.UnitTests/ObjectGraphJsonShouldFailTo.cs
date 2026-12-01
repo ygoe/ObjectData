@@ -144,6 +144,7 @@ public class ObjectGraphJsonShouldFailTo
 	{
 		var objectGraph = new MyObjectGraph();
 
+		// Utf8JsonReader throws an internal type derived from JsonException and documents only the base type
 		Assert.Throws<JsonException>(() => objectGraph.ReadJson([]));
 	}
 
@@ -208,23 +209,10 @@ public class ObjectGraphJsonShouldFailTo
 		int lineNumber,
 		int bytePositionInLine)
 	{
-		try
-		{
-			action();
-		}
-		catch (JsonSerializationException ex)
-		{
-			Assert.StartsWith(message, ex.Message);
-			Assert.EndsWith($" (line {lineNumber}, col {bytePositionInLine})", ex.Message);
-			Assert.AreEqual(lineNumber, ex.LineNumber);
-			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
-			return;
-		}
-		catch (Exception ex)
-		{
-			Assert.Fail("Unexpected Exception was thrown. " + ex);
-			return;
-		}
-		Assert.Fail("Expected JsonSerializationException was not thrown.");
+		var ex = Assert.ThrowsExactly<JsonSerializationException>(action);
+		Assert.StartsWith(message, ex.Message);
+		Assert.EndsWith($" (line {lineNumber}, col {bytePositionInLine})", ex.Message);
+		Assert.AreEqual(lineNumber, ex.LineNumber);
+		Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 	}
 }

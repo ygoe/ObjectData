@@ -29,7 +29,7 @@ dotnet test --project Unclassified.ObjectData.UnitTests --filter "FullyQualified
 
 - **Unclassified.ObjectData** (net9.0 and net10.0, AOT-compatible): the library (runtime). It holds `ObjectGraph`, `ObjectCollection<TObject, TKey>`, the attributes, the serialization interfaces and the Lys reader/writer.
 - **Unclassified.ObjectData.Generators** (netstandard2.0, Roslyn `IIncrementalGenerator`s): it generates the code for user types. It must stay netstandard2.0 (polyfills are in `Util/NetStandardCompatibility.cs`). Generator models must be value-equatable for incremental caching, so use records and `EquatableList<T>`, not plain lists or symbols.
-- **Unclassified.ObjectData.UnitTests** (net9.0): the MSTest tests; see Unit test guidelines. It references the generator as an analyzer (`OutputItemType="Analyzer"`) and as an assembly, so that `TestSupport/GeneratorRunner` can run the generators on a source string to test what they reject. `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
+- **Unclassified.ObjectData.UnitTests** (net9.0 and net10.0): the MSTest tests; see Unit test guidelines. It references the generator as an analyzer (`OutputItemType="Analyzer"`) and as an assembly, so that `TestSupport/GeneratorRunner` can run the generators on a source string to test what they reject. `Models/Models.cs` defines the shared test model (`MyObjectGraph` with universities, students and courses, plus derived types and enums). Most tests exercise the generated code through this model.
 
 ## Architecture
 
@@ -116,6 +116,7 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 
 ## General coding guidelines
 
+- Code symbols (classes, functions, variables etc.), log messages (`ILogger`) and exception messages in English only.
 - When adding new methods/functions, sections or similar to a set where existing entries are sorted in alphabetical order, also insert new elements in alphabetical order. When renaming elements, move them to maintain the sort order.
 - Never use EN-DASH (U+2013), EM-DASH (U+2014) or MINUS (U+2212) in code comments; find other ways to phrase it, e.g. using colon, semicolon or a new sentence and use a regular hyphen for maths or exceptional cases.
 - Keep lines within 100 chars, counting a tab as 4 columns. Go past that only where a break would hurt readability or deviate from similar lines nearby, and rarely past 120. An auto-property declaration such as `public Type Name { get; set; }` stays on one line even when it is longer: once it is wrapped, the formatter requires the accessor braces on lines of their own, which is worse.
@@ -180,6 +181,8 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 - A type whose tests would make one class too large may have one test class per entry point or per partial file, named `<Type><Domain>Should` (`ObjectGraphLysShould` for `ObjectGraph.Lys.cs`). This also avoids clashing method names where the parts have mirrored APIs.
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
 - Separate arrange, act and assert by blank lines.
+- Assert an expected exception with `Assert.ThrowsExactly<T>` (or `ThrowsExactlyAsync<T>`), which returns the exception for further checks of its message. The exact type is part of the behaviour that callers rely on (`LysException`, `JsonSerializationException`). Use `Assert.Throws<T>` only where the code under test promises a base type and leaves the derived type open.
+- Use the most specific assertion method for the expectation (`IsFalse`, `IsNull`, `HasCount`, `IsEmpty`, `Contains`, `IsLessThan`, `EndsWith` etc.) rather than `Assert.AreEqual` or `Assert.IsTrue` with a computed value, so that a failure reports the actual value and the MSTest analyzers raise no suggestion.
 - Test methods need no XML doc comment, since the method name states the behaviour. A test class has a one-line summary on its main part, and `<remarks>` where a reader needs them to understand its setup, such as the IDs of its test objects or the files it expects in its directory.
 - Generator behaviour is tested through the code generated for the shared model in `Models/`. Such a test class is named after the generated behaviour it shows (`SerializedNamesShould`), not after a generator type, and lives in the test project root rather than mirroring the generator project's directories.
 

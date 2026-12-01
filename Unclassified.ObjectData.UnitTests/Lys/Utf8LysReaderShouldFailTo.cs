@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Unclassified.ObjectData.Lys;
 
@@ -325,20 +324,7 @@ public class Utf8LysReaderShouldFailTo
 			- ""
 			""");
 
-		try
-		{
-			action(source);
-		}
-		catch (InvalidOperationException)
-		{
-			return;
-		}
-		catch (Exception ex)
-		{
-			Assert.Fail("Unexpected Exception was thrown. " + ex);
-			return;
-		}
-		Assert.Fail("Expected InvalidOperationException was not thrown.");
+		Assert.ThrowsExactly<InvalidOperationException>(() => action(source));
 	}
 
 	[TestMethod]
@@ -414,23 +400,10 @@ public class Utf8LysReaderShouldFailTo
 
 	private static void AssertLysException(Action action, string message, int lineNumber, int bytePositionInLine)
 	{
-		try
-		{
-			action();
-		}
-		catch (LysException ex)
-		{
-			StringAssert.StartsWith(ex.Message, message);
-			Assert.AreEqual(lineNumber, ex.LineNumber);
-			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
-			return;
-		}
-		catch (Exception ex)
-		{
-			Assert.Fail("Unexpected Exception was thrown. " + ex);
-			return;
-		}
-		Assert.Fail("Expected LysException was not thrown.");
+		var ex = Assert.ThrowsExactly<LysException>(action);
+		Assert.StartsWith(message, ex.Message);
+		Assert.AreEqual(lineNumber, ex.LineNumber);
+		Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 	}
 
 	private static void RunReader(

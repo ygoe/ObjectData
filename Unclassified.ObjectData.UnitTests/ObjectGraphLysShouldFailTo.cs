@@ -61,7 +61,7 @@ public class ObjectGraphLysShouldFailTo
 			""";
 
 		var objectGraph = new MyObjectGraph();
-		AssertLysException(
+		AssertLysSerializationException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			message,
 			3, bytePositionInLine);
@@ -78,7 +78,7 @@ public class ObjectGraphLysShouldFailTo
 			""";
 
 		var objectGraph = new MyObjectGraph();
-		AssertLysException(
+		AssertLysSerializationException(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)),
 			message,
 			2, 9);
@@ -198,22 +198,21 @@ public class ObjectGraphLysShouldFailTo
 
 	private static void AssertLysException(Action action, string message, int lineNumber, int bytePositionInLine)
 	{
-		try
-		{
-			action();
-		}
-		catch (LysException ex)
-		{
-			StringAssert.StartsWith(ex.Message, message);
-			Assert.AreEqual(lineNumber, ex.LineNumber);
-			Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
-			return;
-		}
-		catch (Exception ex)
-		{
-			Assert.Fail("Unexpected Exception was thrown. " + ex);
-			return;
-		}
-		Assert.Fail("Expected LysException was not thrown.");
+		var ex = Assert.ThrowsExactly<LysException>(action);
+		Assert.StartsWith(message, ex.Message);
+		Assert.AreEqual(lineNumber, ex.LineNumber);
+		Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
+	}
+
+	private static void AssertLysSerializationException(
+		Action action,
+		string message,
+		int lineNumber,
+		int bytePositionInLine)
+	{
+		var ex = Assert.ThrowsExactly<LysSerializationException>(action);
+		Assert.StartsWith(message, ex.Message);
+		Assert.AreEqual(lineNumber, ex.LineNumber);
+		Assert.AreEqual(bytePositionInLine, ex.BytePositionInLine);
 	}
 }

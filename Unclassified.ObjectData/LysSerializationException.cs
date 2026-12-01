@@ -5,7 +5,7 @@ namespace Unclassified.ObjectData;
 
 /// <summary>
 /// The exception that the generated serialization code throws for Lys data that doesn't match the
-/// class, such as a value of the wrong type.
+/// class, such as a value of the wrong type or one that cannot be converted.
 /// </summary>
 /// <remarks>
 /// Errors in the Lys syntax and in the structure of the object graph throw the base class
@@ -47,5 +47,16 @@ public class LysSerializationException : LysException
 	public LysSerializationException(string message, int? lineNumber, int? bytePositionInLine, Exception inner)
 		: base(message, lineNumber, bytePositionInLine, inner)
 	{
+	}
+
+	/// <summary>
+	/// Initializes an exception with the message and position of <paramref name="inner"/>, for a
+	/// value that <see cref="Utf8LysReader"/> cannot convert.
+	/// </summary>
+	public LysSerializationException(LysException inner)
+		: base(inner.Message, inner)
+	{
+		LineNumber = inner.LineNumber;
+		BytePositionInLine = inner.BytePositionInLine;
 	}
 }

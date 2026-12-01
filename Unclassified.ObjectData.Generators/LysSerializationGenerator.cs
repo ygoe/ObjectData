@@ -240,13 +240,11 @@ public class LysSerializationGenerator : IIncrementalGenerator
 					deserializeCode.AppendLineIndented(6, $"else if ({isAccepted})");
 					deserializeCode.AppendLineIndented(6, "{");
 					string readMethod = GetReadMethod(prop.Type);
-					deserializeCode.AppendIndent(7);
-					if (prop.IsEnum)
-						deserializeCode.AppendLine($@"{addTarget}.Add(reader.GetEnum<{prop.RealType}>());");
-					else if (prop.Serializer != "")
-						deserializeCode.AppendLine($@"{addTarget}.Add({prop.Serializer}.Deserialize(reader.{readMethod}()));");
-					else
-						deserializeCode.AppendLine($@"{addTarget}.Add(reader.{readMethod}()!);");
+					string readStatement =
+						prop.IsEnum ? $@"{addTarget}.Add(reader.GetEnum<{prop.RealType}>());" :
+						prop.Serializer != "" ? $@"{addTarget}.Add({prop.Serializer}.Deserialize(reader.{readMethod}()));" :
+						$@"{addTarget}.Add(reader.{readMethod}()!);";
+					AppendValueRead(deserializeCode, 7, readStatement);
 					deserializeCode.AppendLineIndented(6, "}");
 				}
 				if (prop.IsNullable)
@@ -302,15 +300,12 @@ public class LysSerializationGenerator : IIncrementalGenerator
 				deserializeCode.AppendLineIndented(6, $@"throw new LysSerializationException($""Unexpected Lys token {{reader.TokenType}} for {prop.Name} property, expecting {string.Join(" or ", tokenTypes)}."", reader.TokenLineNumber, reader.TokenBytePositionInLine);");
 
 				string readMethod = GetReadMethod(prop.Type);
-				deserializeCode.AppendIndent(5);
-				if (prop.SerializeId)
-					deserializeCode.AppendLine($@"{prop.Name}_Id = reader.{readMethod}()!;");
-				else if (prop.IsEnum)
-					deserializeCode.AppendLine($@"{prop.Name} = reader.GetEnum<{prop.RealType}>();");
-				else if (prop.Serializer != "")
-					deserializeCode.AppendLine($@"{prop.Name} = {prop.Serializer}.Deserialize(reader.{readMethod}()!);");
-				else
-					deserializeCode.AppendLine($@"{prop.Name} = reader.{readMethod}()!;");
+				string readStatement =
+					prop.SerializeId ? $@"{prop.Name}_Id = reader.{readMethod}()!;" :
+					prop.IsEnum ? $@"{prop.Name} = reader.GetEnum<{prop.RealType}>();" :
+					prop.Serializer != "" ? $@"{prop.Name} = {prop.Serializer}.Deserialize(reader.{readMethod}()!);" :
+					$@"{prop.Name} = reader.{readMethod}()!;";
+				AppendValueRead(deserializeCode, 5, readStatement);
 			}
 
 			deserializeCode.AppendLineIndented(4, "}");
@@ -444,6 +439,23 @@ public class LysSerializationGenerator : IIncrementalGenerator
 			""", Encoding.UTF8);
 
 		context.AddSource($"{Hash(classModel.Namespace, 4)}.{classModel.Name}.Lys.g.cs", sourceText);
+	}
+
+	/// <summary>
+	/// Appends <paramref name="readStatement"/>, which reads a value with the reader, so that the
+	/// reader's <c>LysException</c> for a value it cannot convert is thrown as
+	/// <c>LysSerializationException</c>, like the errors about a wrong token.
+	/// </summary>
+	private static void AppendValueRead(StringBuilder code, int tabCount, string readStatement)
+	{
+		code.AppendLineIndented(tabCount, "try");
+		code.AppendLineIndented(tabCount, "{");
+		code.AppendLineIndented(tabCount + 1, readStatement);
+		code.AppendLineIndented(tabCount, "}");
+		code.AppendLineIndented(tabCount, "catch (LysException ex) when (ex is not LysSerializationException)");
+		code.AppendLineIndented(tabCount, "{");
+		code.AppendLineIndented(tabCount + 1, "throw new LysSerializationException(ex);");
+		code.AppendLineIndented(tabCount, "}");
 	}
 
 	private static EquatableList<PropertyModel> GetProperties(ISymbol classSymbol, List<string> errors)
