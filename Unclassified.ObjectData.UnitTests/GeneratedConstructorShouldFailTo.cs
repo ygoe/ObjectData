@@ -6,6 +6,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class GeneratedConstructorShouldFailTo
 {
+	/// <summary>
+	/// Checks that a graph that declares a parameterless constructor gets an #error from the
+	/// generated code.
+	/// </summary>
 	[TestMethod]
 	public void AcceptDeclaredParameterlessConstructor()
 	{

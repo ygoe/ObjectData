@@ -8,6 +8,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphShouldFailTo
 {
+	/// <summary>
+	/// Checks that Find throws an InvalidCastException for a key of another type than the
+	/// collection's key type.
+	/// </summary>
 	[TestMethod]
 	public void FindWithWrongKeyType()
 	{
@@ -16,6 +20,10 @@ public class ObjectGraphShouldFailTo
 		Assert.ThrowsExactly<InvalidCastException>(() => objectGraph.Find<University>("abc"));
 	}
 
+	/// <summary>
+	/// Checks that every read method throws an InvalidOperationException for a graph that already
+	/// has items, and keeps those items.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(ObjectGraph.ReadLys))]
 	[DataRow(nameof(ObjectGraph.ReadJson))]
@@ -37,9 +45,13 @@ public class ObjectGraphShouldFailTo
 
 		Assert.ThrowsExactly<InvalidOperationException>(read);
 
-		CollectionAssert.AreEqual(new[] { "intro" }, objectGraph.Courses.Keys.ToArray());
+		Assert.AreSequenceEqual(["intro"], objectGraph.Courses.Keys);
 	}
 
+	/// <summary>
+	/// Checks that a Lys item with a value of the wrong type throws a LysSerializationException and
+	/// keeps the items read before it.
+	/// </summary>
 	[TestMethod]
 	public void ReadInvalidLysItemAndKeepItemsReadBefore()
 	{
@@ -55,9 +67,13 @@ public class ObjectGraphShouldFailTo
 		Assert.ThrowsExactly<LysSerializationException>(
 			() => objectGraph.ReadLys(Encoding.UTF8.GetBytes(source)));
 
-		CollectionAssert.AreEqual(new[] { 1 }, objectGraph.Universities.Keys.ToArray());
+		Assert.AreSequenceEqual([1], objectGraph.Universities.Keys);
 	}
 
+	/// <summary>
+	/// Checks that a JSON item with a value of the wrong type throws a JsonSerializationException
+	/// and keeps the items read before it.
+	/// </summary>
 	[TestMethod]
 	public void ReadInvalidJsonItemAndKeepItemsReadBefore()
 	{
@@ -67,6 +83,6 @@ public class ObjectGraphShouldFailTo
 		Assert.ThrowsExactly<JsonSerializationException>(
 			() => objectGraph.ReadJson(Encoding.UTF8.GetBytes(source)));
 
-		CollectionAssert.AreEqual(new[] { 1 }, objectGraph.Universities.Keys.ToArray());
+		Assert.AreSequenceEqual([1], objectGraph.Universities.Keys);
 	}
 }

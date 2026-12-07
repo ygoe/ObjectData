@@ -6,6 +6,9 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class GeneratedConstructorShould
 {
+	/// <summary>
+	/// Checks that the generated constructor calls the graph's private Initialize method.
+	/// </summary>
 	[TestMethod]
 	public void CallInitialize()
 	{
@@ -14,30 +17,40 @@ public class GeneratedConstructorShould
 		Assert.IsTrue(objectGraph.IsInitialized);
 	}
 
+	/// <summary>
+	/// Checks that CollectionInfo lists every collection with its key field, whether it has derived
+	/// types, and its reference fields with their target collections.
+	/// </summary>
 	[TestMethod]
 	public void DescribeCollectionsInCollectionInfo()
 	{
 		var objectGraph = new MyObjectGraph();
 
-		CollectionAssert.AreEquivalent(
-			new[] { "universities", "students", "courses" },
-			objectGraph.CollectionInfo.Keys.ToArray());
+		Assert.AreSequenceEqual(
+			["universities", "students", "courses"],
+			objectGraph.CollectionInfo.Keys,
+			SequenceOrder.InAnyOrder);
 		var students = objectGraph.CollectionInfo["students"];
 		Assert.AreEqual("id", students.KeyField);
 		Assert.IsTrue(students.HasDerivedTypes);
-		CollectionAssert.AreEquivalent(
+		Assert.AreSequenceEqual(
 			new Dictionary<string, string>
 			{
 				["university"] = "universities",
 				["bestCourse"] = "courses"
 			},
-			students.ReferenceFields);
+			students.ReferenceFields,
+			SequenceOrder.InAnyOrder);
 		var courses = objectGraph.CollectionInfo["courses"];
 		Assert.AreEqual("courseId", courses.KeyField);
 		Assert.IsFalse(courses.HasDerivedTypes);
 		Assert.IsEmpty(courses.ReferenceFields);
 	}
 
+	/// <summary>
+	/// Checks that a graph with a collection compiles without errors, with or without a file-scoped
+	/// namespace.
+	/// </summary>
 	[TestMethod]
 	[DataRow("namespace TestNamespace;")]
 	[DataRow("")]

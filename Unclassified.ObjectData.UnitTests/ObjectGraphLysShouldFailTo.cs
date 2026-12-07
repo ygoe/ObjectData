@@ -9,6 +9,9 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphLysShouldFailTo
 {
+	/// <summary>
+	/// Checks that a type name that is not a string throws a LysException at the type name's value.
+	/// </summary>
 	[TestMethod]
 	public void ReadInvalidTypeNameType()
 	{
@@ -24,6 +27,10 @@ public class ObjectGraphLysShouldFailTo
 			2, 11);
 	}
 
+	/// <summary>
+	/// Checks that a type name without a derived type throws a LysException at the type name's
+	/// value.
+	/// </summary>
 	[TestMethod]
 	public void ReadUnknownTypeName()
 	{
@@ -39,6 +46,10 @@ public class ObjectGraphLysShouldFailTo
 			2, 11);
 	}
 
+	/// <summary>
+	/// Checks that an invalid, out-of-range or wrongly typed property value throws a
+	/// LysSerializationException with the position of the value.
+	/// </summary>
 	[TestMethod]
 	[DataRow("    field: \"unknown\"", "Invalid UniField value \"unknown\".", 12)]
 	[DataRow("    score: 1.5", "Invalid Int32 value 1.5.", 12)]
@@ -67,6 +78,10 @@ public class ObjectGraphLysShouldFailTo
 			3, bytePositionInLine);
 	}
 
+	/// <summary>
+	/// Checks that a key value that is not an Int32 throws a LysSerializationException at the key's
+	/// value.
+	/// </summary>
 	[TestMethod]
 	[DataRow("1.5", "Invalid Int32 value 1.5.")]
 	[DataRow("3000000000", "Value 3000000000 is out of range for Int32.")]
@@ -84,6 +99,9 @@ public class ObjectGraphLysShouldFailTo
 			2, 9);
 	}
 
+	/// <summary>
+	/// Checks that a second item with the same key throws a LysException at that item's key.
+	/// </summary>
 	[TestMethod]
 	public void ReadDuplicateKey()
 	{
@@ -100,6 +118,9 @@ public class ObjectGraphLysShouldFailTo
 			3, 9);
 	}
 
+	/// <summary>
+	/// Checks that a type name that is an object throws a LysException at the object.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectAsTypeName()
 	{
@@ -117,6 +138,10 @@ public class ObjectGraphLysShouldFailTo
 			4, 7);
 	}
 
+	/// <summary>
+	/// Checks that a document that is a list instead of an object throws a LysException at its
+	/// start.
+	/// </summary>
 	[TestMethod]
 	public void ReadRootList()
 	{
@@ -132,6 +157,10 @@ public class ObjectGraphLysShouldFailTo
 			1, 1);
 	}
 
+	/// <summary>
+	/// Checks that a collection that is an object instead of a list throws a LysException at the
+	/// object.
+	/// </summary>
 	[TestMethod]
 	public void ReadNonListCollection()
 	{
@@ -147,6 +176,9 @@ public class ObjectGraphLysShouldFailTo
 			2, 3);
 	}
 
+	/// <summary>
+	/// Checks that a collection item that is not an object throws a LysException at the item.
+	/// </summary>
 	[TestMethod]
 	public void ReadNonObjectCollectionItem()
 	{
@@ -162,6 +194,10 @@ public class ObjectGraphLysShouldFailTo
 			2, 5);
 	}
 
+	/// <summary>
+	/// Checks that a collection name that the graph does not have throws a LysException at the
+	/// name.
+	/// </summary>
 	[TestMethod]
 	public void ReadUnknownCollection()
 	{
@@ -179,6 +215,10 @@ public class ObjectGraphLysShouldFailTo
 			3, 1);
 	}
 
+	/// <summary>
+	/// Checks that a collection file that contains another collection throws a LysException at the
+	/// collection name.
+	/// </summary>
 	[TestMethod]
 	public void ReadWrongCollectionFromFiles()
 	{

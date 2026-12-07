@@ -1,4 +1,3 @@
-using System.Text;
 using Unclassified.ObjectData.Lys;
 
 namespace Unclassified.ObjectData.UnitTests.Lys;
@@ -9,6 +8,9 @@ namespace Unclassified.ObjectData.UnitTests.Lys;
 [TestClass]
 public class Utf8LysWriterShouldFailTo
 {
+	/// <summary>
+	/// Checks that a comment prefix that starts with a space throws an ArgumentException.
+	/// </summary>
 	[TestMethod]
 	public void WriteCommentWithInvalidSpacePrefix()
 	{
@@ -19,6 +21,9 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<ArgumentException>(() => writer.WriteComment("abc", " x"));
 	}
 
+	/// <summary>
+	/// Checks that starting an object beyond MaxDepth throws an InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void StartObjectNestingTooDeep()
 	{
@@ -34,6 +39,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(writer.StartObject);
 	}
 
+	/// <summary>
+	/// Checks that starting an object or list inside an object without a property name throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(Utf8LysWriter.StartObject))]
 	[DataRow(nameof(Utf8LysWriter.StartList))]
@@ -46,6 +55,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => CallStartMethod(writer, methodName));
 	}
 
+	/// <summary>
+	/// Checks that starting an object or list after a complete property throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(Utf8LysWriter.StartObject))]
 	[DataRow(nameof(Utf8LysWriter.StartList))]
@@ -59,6 +72,9 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => CallStartMethod(writer, methodName));
 	}
 
+	/// <summary>
+	/// Checks that starting a list beyond MaxDepth throws an InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void StartListNestingTooDeep()
 	{
@@ -71,6 +87,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(writer.StartList);
 	}
 
+	/// <summary>
+	/// Checks that ending more objects or lists than were started throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void EndObjectOrListTooOften()
 	{
@@ -83,6 +103,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(writer.EndObjectOrList);
 	}
 
+	/// <summary>
+	/// Checks that writing a property name before any object was started throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void WritePropertyNameOutsideObject()
 	{
@@ -92,6 +116,9 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("a"));
 	}
 
+	/// <summary>
+	/// Checks that a property name with leading or trailing whitespace throws an ArgumentException.
+	/// </summary>
 	[TestMethod]
 	[DataRow(" a")]
 	[DataRow("a\t")]
@@ -104,6 +131,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(propertyName));
 	}
 
+	/// <summary>
+	/// Checks that a property name with a colon, quote, pipe, hash or line break throws an
+	/// ArgumentException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a:b")]
 	[DataRow("a\"b")]
@@ -120,6 +151,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<ArgumentException>(() => writer.WritePropertyName(propertyName));
 	}
 
+	/// <summary>
+	/// Checks that writing a second property name before a value throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void WritePropertyNameTwice()
 	{
@@ -131,6 +166,9 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WritePropertyName("b"));
 	}
 
+	/// <summary>
+	/// Checks that a comment with any kind of line break throws an ArgumentException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a\nb: 1")]
 	[DataRow("a\r\nb: 1")]
@@ -144,6 +182,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<ArgumentException>(() => writer.WriteComment(comment));
 	}
 
+	/// <summary>
+	/// Checks that writing a value before any object or list was started throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void WriteValueOutsideObjectOrList()
 	{
@@ -153,6 +195,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WriteStringValue("x"));
 	}
 
+	/// <summary>
+	/// Checks that writing a value inside an object without a property name throws an
+	/// InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	public void WriteValueWithoutPropertyName()
 	{
@@ -163,6 +209,10 @@ public class Utf8LysWriterShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => writer.WriteStringValue("x"));
 	}
 
+	/// <summary>
+	/// Checks that writing a second value after a single-line or raw multi-line string property
+	/// throws an InvalidOperationException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("x")]
 	[DataRow("line 1\nline 2")]

@@ -8,6 +8,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphShould
 {
+	/// <summary>
+	/// Checks that string, number and boolean properties, also null ones, keep their values through
+	/// writing and reading the graph.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -29,6 +33,10 @@ public class ObjectGraphShould
 		Assert.IsFalse(readGraph.Students[2].IsActive);
 	}
 
+	/// <summary>
+	/// Checks that enum properties, nullable enum properties and lists of them keep their values
+	/// through writing and reading the graph.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -51,12 +59,16 @@ public class ObjectGraphShould
 		Assert.IsNull(readGraph.Universities[1].SecondField);
 		Assert.AreEqual(UniField.Arts, readGraph.Universities[2].Field);
 		Assert.AreEqual(UniField.OldLanguages, readGraph.Universities[2].SecondField);
-		CollectionAssert.AreEqual(new[] { UniField.Arts, UniField.Music }, readGraph.Universities[2].MoreFields);
-		CollectionAssert.AreEqual(
-			new UniField?[] { UniField.Technical, null },
+		Assert.AreSequenceEqual([UniField.Arts, UniField.Music], readGraph.Universities[2].MoreFields);
+		Assert.AreSequenceEqual(
+			[UniField.Technical, null],
 			readGraph.Universities[2].MaybeMoreFields);
 	}
 
+	/// <summary>
+	/// Checks that empty and filled lists of strings and numbers keep their elements through
+	/// writing and reading the graph.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -70,10 +82,14 @@ public class ObjectGraphShould
 		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
 		Assert.IsEmpty(readGraph.Universities[1].Managers);
-		CollectionAssert.AreEqual(new[] { "Alice", "Bob" }, readGraph.Universities[2].Managers);
-		CollectionAssert.AreEqual(new long[] { 234, 567 }, readGraph.Students[1].ExternalIds);
+		Assert.AreSequenceEqual(["Alice", "Bob"], readGraph.Universities[2].Managers);
+		Assert.AreSequenceEqual([234, 567], readGraph.Students[1].ExternalIds);
 	}
 
+	/// <summary>
+	/// Checks that a foreign model property and a list of them keep their values through the
+	/// serializer extension methods for the foreign type.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -90,11 +106,15 @@ public class ObjectGraphShould
 		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
 		Assert.AreEqual("ext value", readGraph.Universities[1].ForeignModel?.Value);
-		CollectionAssert.AreEqual(
-			new[] { "ext value1", "ext value2" },
-			readGraph.Universities[1].ForeignModels.Select(m => m.Value).ToArray());
+		Assert.AreSequenceEqual(
+			["ext value1", "ext value2"],
+			readGraph.Universities[1].ForeignModels.Select(m => m.Value));
 	}
 
+	/// <summary>
+	/// Checks that a property and a list of a type with a custom serializer keep their values
+	/// through writing and reading the graph.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -111,11 +131,15 @@ public class ObjectGraphShould
 		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
 		Assert.AreEqual("simple string", readGraph.Universities[1].SimpleForeignModel.Value);
-		CollectionAssert.AreEqual(
-			new[] { "simple string1", "simple string2" },
-			readGraph.Universities[1].SimpleForeignModels.Select(m => m.Value).ToArray());
+		Assert.AreSequenceEqual(
+			["simple string1", "simple string2"],
+			readGraph.Universities[1].SimpleForeignModels.Select(m => m.Value));
 	}
 
+	/// <summary>
+	/// Checks that a property with its own serializer is written by that serializer, and another
+	/// property of the same type by the serializer for the type.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys", "simpleForeignModel: \"simple string\"", "- \"alt:simple string1\"")]
 	[DataRow("Json", "\"simpleForeignModel\":\"simple string\"", "[\"alt:simple string1\"]")]
@@ -138,6 +162,10 @@ public class ObjectGraphShould
 		Assert.Contains(expectedPropertySerializerText, text);
 	}
 
+	/// <summary>
+	/// Checks that a JsonObject property, also a null one, keeps its content through the serializer
+	/// extension methods for JsonObject.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -163,6 +191,10 @@ public class ObjectGraphShould
 		Assert.IsNull(readGraph.Courses["adv"].Content);
 	}
 
+	/// <summary>
+	/// Checks that items of a derived type are read back as that type, and items of the base type
+	/// as the base type.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -174,11 +206,15 @@ public class ObjectGraphShould
 
 		var readGraph = GraphRoundTrip.Copy(objectGraph, format);
 
-		Assert.AreEqual(typeof(Student), readGraph.Students[1].GetType());
-		Assert.AreEqual(typeof(StudentWithBirthDate), readGraph.Students[2].GetType());
+		Assert.IsExactInstanceOfType<Student>(readGraph.Students[1]);
+		Assert.IsExactInstanceOfType<StudentWithBirthDate>(readGraph.Students[2]);
 		Assert.AreEqual("Stud 2", readGraph.Students[2].Name);
 	}
 
+	/// <summary>
+	/// Checks that the elements of a nested list are read back as their derived types with all
+	/// their properties.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -210,6 +246,10 @@ public class ObjectGraphShould
 		Assert.AreEqual("test2", email1.Name);
 	}
 
+	/// <summary>
+	/// Checks that DateOnly, TimeOnly, DateTime and DateTimeOffset properties keep their values
+	/// through writing and reading the graph.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -236,6 +276,10 @@ public class ObjectGraphShould
 			student.DateTimeOffset);
 	}
 
+	/// <summary>
+	/// Checks that a property marked with SerializeIgnore is read back as null while the other
+	/// properties keep their values.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -253,9 +297,13 @@ public class ObjectGraphShould
 		var address = readGraph.Students[1].Address!;
 		Assert.AreEqual("S", address.Street);
 		Assert.IsNull(address.Place);
-		CollectionAssert.AreEqual(new[] { "123", "456" }, address.PhoneNumbers);
+		Assert.AreSequenceEqual(["123", "456"], address.PhoneNumbers);
 	}
 
+	/// <summary>
+	/// Checks that reference properties written as IDs are resolved to the read items, and that
+	/// missing references stay null.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -280,6 +328,10 @@ public class ObjectGraphShould
 		Assert.IsNull(readGraph.Students[2].BestCourse);
 	}
 
+	/// <summary>
+	/// Checks that a reference to an item in another collection file is resolved after reading all
+	/// files.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys")]
 	[DataRow("Json")]
@@ -296,6 +348,9 @@ public class ObjectGraphShould
 		Assert.AreSame(readGraph.Universities[1], readGraph.Students[1].University);
 	}
 
+	/// <summary>
+	/// Checks that a reference ID without a target leaves the property null and is written again.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Lys", "students:\n  - id: 1\n    universityId: 99\n", "universityId: 99")]
 	[DataRow("Json", """{"students":[{"id":1,"universityId":99}]}""", "\"universityId\":99")]
@@ -309,6 +364,10 @@ public class ObjectGraphShould
 		Assert.Contains(expectedText, text);
 	}
 
+	/// <summary>
+	/// Checks that Find returns the item with the key from the collection of its type, or null for
+	/// a missing key.
+	/// </summary>
 	[TestMethod]
 	public void FindItemByKey()
 	{
@@ -320,6 +379,9 @@ public class ObjectGraphShould
 		Assert.IsNull(objectGraph.Find<University>(9999));
 	}
 
+	/// <summary>
+	/// Checks that Find returns null for a type that has no collection in the graph.
+	/// </summary>
 	[TestMethod]
 	public void NotFindForeignType()
 	{

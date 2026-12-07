@@ -114,10 +114,13 @@ public interface IObjectCollection : IEnumerable
 /// <para>
 /// The collection is not thread-safe.
 /// </para>
+/// <para>
+/// The restriction of <typeparamref name="TKey"/> to numbers or strings follows
+/// <see href="https://stackoverflow.com/a/30660880"/>.
+/// </para>
 /// </remarks>
 /// <typeparam name="TObject">The type of the items.</typeparam>
 /// <typeparam name="TKey">The type of the key, a number type or <see cref="string"/>.</typeparam>
-// Restrict TKey to numbers or strings: https://stackoverflow.com/a/30660880
 public class ObjectCollection<TObject, TKey> : IObjectCollection, IDictionary<TKey, TObject>, ICollection<TObject>
 	where TObject : class
 	where TKey : notnull, IComparable, IConvertible, IEquatable<TKey>

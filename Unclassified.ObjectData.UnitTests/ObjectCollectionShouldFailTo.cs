@@ -9,6 +9,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectCollectionShouldFailTo
 {
+	/// <summary>
+	/// Checks that adding an item under a key that differs from its own key throws an
+	/// ArgumentException on every access path and leaves the collection empty and unmodified.
+	/// </summary>
 	[TestMethod]
 	[DataRow("Indexer")]
 	[DataRow("IDictionary.Add")]
@@ -28,10 +32,14 @@ public class ObjectCollectionShouldFailTo
 
 		Assert.ThrowsExactly<ArgumentException>(add);
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.IsEmpty(objectGraph.Universities);
 		Assert.IsFalse(((IObjectCollection)objectGraph.Universities).IsModified);
 	}
 
+	/// <summary>
+	/// Checks that adding an item with a key that is already taken throws an ArgumentException and
+	/// keeps the stored item, without marking the collection modified or raising an event.
+	/// </summary>
 	[TestMethod]
 	public void AddItemWithDuplicateKey()
 	{
@@ -61,17 +69,24 @@ public class ObjectCollectionShouldFailTo
 		Assert.AreEqual(0, eventCount);
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey throws an InvalidOperationException when all positive keys of the
+	/// key type are taken.
+	/// </summary>
 	[TestMethod]
 	public void CreateUniqueKeyWhenAllKeysAreUsed()
 	{
-		string[] allPositiveKeys = Enumerable.Range(1, sbyte.MaxValue)
-			.Select(k => k.ToString(CultureInfo.InvariantCulture))
-			.ToArray();
+		string[] allPositiveKeys = [.. Enumerable
+			.Range(1, sbyte.MaxValue)
+			.Select(k => k.ToString(CultureInfo.InvariantCulture))];
 
 		Assert.ThrowsExactly<InvalidOperationException>(
 			() => KeyTypeCollection.GetUniqueKey(TypeCode.SByte, allPositiveKeys));
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey throws a NotSupportedException for a float key type.
+	/// </summary>
 	[TestMethod]
 	public void CreateUniqueKeyIsolatedFloat()
 	{

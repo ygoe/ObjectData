@@ -8,6 +8,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectCollectionShould
 {
+	/// <summary>
+	/// Checks that a cleared collection is written as an empty file that is read back as an empty
+	/// collection.
+	/// </summary>
 	[TestMethod]
 	public void WriteEmptyFileAfterClear()
 	{
@@ -20,12 +24,15 @@ public class ObjectCollectionShould
 		objectGraph.Universities.Clear();
 		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
+		Assert.IsEmpty(objectGraph.Universities);
 		var readGraph = new MyObjectGraph();
 		readGraph.ReadFromLysFiles(tempDir.FullName);
-		Assert.AreEqual(0, readGraph.Universities.Count);
+		Assert.IsEmpty(readGraph.Universities);
 	}
 
+	/// <summary>
+	/// Checks that writing a cleared partitioned collection deletes all its partition files.
+	/// </summary>
 	[TestMethod]
 	public void DeletePartitionFilesAfterClear()
 	{
@@ -42,6 +49,9 @@ public class ObjectCollectionShould
 		Assert.IsEmpty(Directory.GetFiles(tempDir.FullName, "universities.*"));
 	}
 
+	/// <summary>
+	/// Checks that AddRange adds every item under its key.
+	/// </summary>
 	[TestMethod]
 	public void AddRange()
 	{
@@ -51,11 +61,15 @@ public class ObjectCollectionShould
 
 		objectGraph.Universities.AddRange([uni1, uni2]);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreSame(uni1, objectGraph.Universities[1]);
 		Assert.AreSame(uni2, objectGraph.Universities[2]);
 	}
 
+	/// <summary>
+	/// Checks that an item removed by key or by instance is gone from the collection and from the
+	/// file written next.
+	/// </summary>
 	[TestMethod]
 	[DataRow(true)]
 	[DataRow(false)]
@@ -74,13 +88,17 @@ public class ObjectCollectionShould
 		objectGraph.WriteToLysFiles(tempDir.FullName);
 
 		Assert.IsTrue(isRemoved);
-		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.HasCount(1, objectGraph.Universities);
 		Assert.AreSame(uni2, objectGraph.Universities[2]);
 		var readGraph = new MyObjectGraph();
 		readGraph.ReadFromLysFiles(tempDir.FullName);
-		CollectionAssert.AreEqual(new[] { 2 }, readGraph.Universities.Keys.ToArray());
+		Assert.AreSequenceEqual([2], readGraph.Universities.Keys);
 	}
 
+	/// <summary>
+	/// Checks that removing a key or an item that is not in the collection returns false, changes
+	/// nothing, does not mark the collection modified and raises no event.
+	/// </summary>
 	[TestMethod]
 	[DataRow(true)]
 	[DataRow(false)]
@@ -98,11 +116,14 @@ public class ObjectCollectionShould
 			objectGraph.Universities.Remove(new University { Id = 2 });
 
 		Assert.IsFalse(isRemoved);
-		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.HasCount(1, objectGraph.Universities);
 		Assert.IsFalse(collection.IsModified);
 		Assert.AreEqual(0, eventCount);
 	}
 
+	/// <summary>
+	/// Checks that adding an item raises CollectionChanged with the Added change type and the item.
+	/// </summary>
 	[TestMethod]
 	public void RaiseAddedEvent()
 	{
@@ -123,6 +144,10 @@ public class ObjectCollectionShould
 		Assert.AreEqual(uni, lastEventArgs.Item);
 	}
 
+	/// <summary>
+	/// Checks that removing an item by instance or by key raises CollectionChanged with the Removed
+	/// change type and the item.
+	/// </summary>
 	[TestMethod]
 	public void RaiseRemovedEvent()
 	{
@@ -157,6 +182,10 @@ public class ObjectCollectionShould
 		Assert.AreEqual(uni2, lastEventArgs.Item);
 	}
 
+	/// <summary>
+	/// Checks that replacing an item through the dictionary indexer raises a Removed event for the
+	/// old item followed by an Added event for the new one.
+	/// </summary>
 	[TestMethod]
 	public void RaiseReplacedEvent()
 	{
@@ -179,13 +208,17 @@ public class ObjectCollectionShould
 
 		((IDictionary<int, University>)objectGraph.Universities)[1] = uni1a;
 
-		Assert.AreEqual(2, lastEventArgs.Count);
+		Assert.HasCount(2, lastEventArgs);
 		Assert.AreEqual(ObjectCollectionChangeType.Removed, lastEventArgs[0].ChangeType);
 		Assert.AreEqual(uni1, lastEventArgs[0].Item);
 		Assert.AreEqual(ObjectCollectionChangeType.Added, lastEventArgs[1].ChangeType);
 		Assert.AreEqual(uni1a, lastEventArgs[1].Item);
 	}
 
+	/// <summary>
+	/// Checks that clearing the collection raises CollectionChanged with the Reset change type and
+	/// no item.
+	/// </summary>
 	[TestMethod]
 	public void RaiseResetEvent()
 	{
@@ -208,6 +241,9 @@ public class ObjectCollectionShould
 		Assert.IsNull(lastEventArgs.Item);
 	}
 
+	/// <summary>
+	/// Checks that Contains finds a stored item and does not find an item that was never added.
+	/// </summary>
 	[TestMethod]
 	public void Contains()
 	{
@@ -227,6 +263,10 @@ public class ObjectCollectionShould
 		Assert.IsFalse(objectGraph.Universities.Contains(new University()));
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey returns the next free int key, under which TryAddWithUniqueKey adds
+	/// the item.
+	/// </summary>
 	[TestMethod]
 	public void CreateUniqueIntKey()
 	{
@@ -244,10 +284,13 @@ public class ObjectCollectionShould
 		};
 		objectGraph.Universities.TryAddWithUniqueKey(uni2);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreEqual(uni2, objectGraph.Universities[2]);
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey returns 1 as the first int key of an empty collection.
+	/// </summary>
 	[TestMethod]
 	public void CreateUniqueIntKeyOnEmptyCollection()
 	{
@@ -259,10 +302,14 @@ public class ObjectCollectionShould
 		};
 		objectGraph.Universities.TryAddWithUniqueKey(uni1);
 
-		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.HasCount(1, objectGraph.Universities);
 		Assert.AreEqual(uni1, objectGraph.Universities[1]);
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey returns a string key that differs from the existing key and from
+	/// the previously returned one.
+	/// </summary>
 	[TestMethod]
 	public void CreateUniqueStringKey()
 	{
@@ -280,6 +327,10 @@ public class ObjectCollectionShould
 		Assert.AreNotEqual(key1, key2);
 	}
 
+	/// <summary>
+	/// Checks that TryAddWithUniqueKey returns false and keeps the stored item when the key is
+	/// already taken.
+	/// </summary>
 	[TestMethod]
 	public void RejectTakenKeyInTryAddWithUniqueKey()
 	{
@@ -290,10 +341,14 @@ public class ObjectCollectionShould
 		bool isAdded = objectGraph.Universities.TryAddWithUniqueKey(new() { Id = 1, Name = "Uni 1a" });
 
 		Assert.IsFalse(isAdded);
-		Assert.AreEqual(1, objectGraph.Universities.Count);
+		Assert.HasCount(1, objectGraph.Universities);
 		Assert.AreSame(uni1, objectGraph.Universities[1]);
 	}
 
+	/// <summary>
+	/// Checks that GetUniqueKey returns the key after the largest one for each integer key type, or
+	/// the smallest free key when the largest is the type's maximum value.
+	/// </summary>
 	[TestMethod]
 	[DataRow(TypeCode.SByte, new string[0], "1")]
 	[DataRow(TypeCode.SByte, new[] { "2" }, "3")]
@@ -317,14 +372,21 @@ public class ObjectCollectionShould
 		Assert.AreEqual(expectedKey, key);
 	}
 
+	/// <summary>
+	/// Checks that a collection without a PartitionSelector has no partitions.
+	/// </summary>
 	[TestMethod]
 	public void ReturnEmptyPartitionsWithoutPartitionSelector()
 	{
 		var objectGraph = new MyObjectGraph();
 
-		Assert.AreEqual(0, objectGraph.Universities.Partitions.Count);
+		Assert.IsEmpty(objectGraph.Universities.Partitions);
 	}
 
+	/// <summary>
+	/// Checks that adding a key-value pair through the ICollection interface marks the collection
+	/// modified.
+	/// </summary>
 	[TestMethod]
 	public void MarkModifiedWhenAddingKeyValuePair()
 	{
@@ -336,6 +398,10 @@ public class ObjectCollectionShould
 		Assert.IsTrue(collection.IsModified);
 	}
 
+	/// <summary>
+	/// Checks that adding an item through the IDictionary interface marks the collection modified
+	/// and raises an Added event.
+	/// </summary>
 	[TestMethod]
 	public void MarkModifiedAndRaiseEventWhenAddingThroughDictionary()
 	{
@@ -353,6 +419,10 @@ public class ObjectCollectionShould
 		Assert.AreSame(uni, lastEventArgs.Item);
 	}
 
+	/// <summary>
+	/// Checks that removing a key-value pair through the ICollection interface marks the item's
+	/// partition modified and raises a Removed event.
+	/// </summary>
 	[TestMethod]
 	public void MarkPartitionAndRaiseEventWhenRemovingKeyValuePair()
 	{
@@ -369,12 +439,16 @@ public class ObjectCollectionShould
 			.Remove(new(1, uni));
 
 		Assert.IsTrue(isRemoved);
-		CollectionAssert.AreEqual(new[] { "arts" }, collection.ModifiedPartitions.ToArray());
+		Assert.AreSequenceEqual(["arts"], collection.ModifiedPartitions);
 		Assert.IsNotNull(lastEventArgs);
 		Assert.AreEqual(ObjectCollectionChangeType.Removed, lastEventArgs.ChangeType);
 		Assert.AreSame(uni, lastEventArgs.Item);
 	}
 
+	/// <summary>
+	/// Checks that replacing an item through the dictionary indexer with one in another partition
+	/// marks both partitions modified but not the whole collection.
+	/// </summary>
 	[TestMethod]
 	public void MarkOldAndNewPartitionModifiedWhenReplacingThroughIndexer()
 	{
@@ -388,9 +462,16 @@ public class ObjectCollectionShould
 		((IDictionary<int, University>)objectGraph.Universities)[1] = new() { Id = 1, Field = UniField.Music };
 
 		Assert.IsFalse(collection.IsModified);
-		CollectionAssert.AreEquivalent(new[] { "arts", "music" }, collection.ModifiedPartitions.ToArray());
+		Assert.AreSequenceEqual(
+			["arts", "music"],
+			collection.ModifiedPartitions,
+			SequenceOrder.InAnyOrder);
 	}
 
+	/// <summary>
+	/// Checks that an item replaced through the dictionary indexer is written to the Lys file on
+	/// the next write.
+	/// </summary>
 	[TestMethod]
 	public void WriteItemReplacedThroughIndexerToLysFile()
 	{
@@ -407,6 +488,10 @@ public class ObjectCollectionShould
 		Assert.AreEqual("New Uni 1", readGraph.Universities[1].Name);
 	}
 
+	/// <summary>
+	/// Checks that calling SetModified before and after changing an item's partition rewrites both
+	/// partition files, so that the item is read back only from its new partition.
+	/// </summary>
 	[TestMethod]
 	public void RewriteOldAndNewPartitionFileWhenPartitionChanges()
 	{
@@ -431,6 +516,10 @@ public class ObjectCollectionShould
 		Assert.IsFalse(((IObjectCollection)readGraph.Universities).IsModified);
 	}
 
+	/// <summary>
+	/// Checks that reading a partitioned collection from a single Lys document marks the whole
+	/// collection modified.
+	/// </summary>
 	[TestMethod]
 	public void MarkWholeCollectionWhenReadingPartitionedCollectionFromDocument()
 	{
@@ -447,6 +536,10 @@ public class ObjectCollectionShould
 		Assert.IsTrue(((IObjectCollection)objectGraph.Universities).IsModified);
 	}
 
+	/// <summary>
+	/// Checks that removing a different instance with the key of a stored item returns false, keeps
+	/// the stored item, marks no partition and raises no event.
+	/// </summary>
 	[TestMethod]
 	public void KeepStoredItemWhenRemovingOtherInstanceWithSameKey()
 	{

@@ -20,6 +20,20 @@ internal static class GeneratorRunner
 		""";
 
 	/// <summary>
+	/// Suppresses the warnings about a reference to an older assembly version than the platform's,
+	/// like the .NET SDK does by default.
+	/// </summary>
+	/// <remarks>
+	/// On net9.0 the trusted platform assemblies of the test process can include a newer
+	/// System.Text.Json than the one the library references.
+	/// </remarks>
+	private static readonly Dictionary<string, ReportDiagnostic> unifiedReferenceWarnings = new()
+	{
+		["CS1701"] = ReportDiagnostic.Suppress,
+		["CS1702"] = ReportDiagnostic.Suppress,
+	};
+
+	/// <summary>
 	/// Returns the errors of compiling <paramref name="source"/> together with the generated code.
 	/// </summary>
 	public static IReadOnlyList<Diagnostic> GetErrors(string source)
@@ -30,7 +44,8 @@ internal static class GeneratorRunner
 			GetReferences(),
 			new CSharpCompilationOptions(
 				OutputKind.DynamicallyLinkedLibrary,
-				nullableContextOptions: NullableContextOptions.Enable));
+				nullableContextOptions: NullableContextOptions.Enable)
+				.WithSpecificDiagnosticOptions(unifiedReferenceWarnings));
 		GeneratorDriver driver = CSharpGeneratorDriver.Create(
 			new ObjectGraphGenerator(),
 			new LysSerializationGenerator(),

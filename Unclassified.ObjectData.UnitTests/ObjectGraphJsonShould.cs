@@ -11,6 +11,9 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphJsonShould
 {
+	/// <summary>
+	/// Checks that an item with a null type name is read as the base type.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullTypeName()
 	{
@@ -26,11 +29,15 @@ public class ObjectGraphJsonShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
-		Assert.AreEqual(1, objectGraph.Students.Count);
-		Assert.AreEqual(typeof(Student), objectGraph.Students[1].GetType());
+		Assert.IsEmpty(objectGraph.Universities);
+		Assert.HasCount(1, objectGraph.Students);
+		Assert.IsExactInstanceOfType<Student>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that an object property before the type name is skipped while looking for the type
+	/// name, so that the item is read as the derived type.
+	/// </summary>
 	[TestMethod]
 	public void SkipSubobjectBeforeTypeName()
 	{
@@ -49,11 +56,15 @@ public class ObjectGraphJsonShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
-		Assert.AreEqual(1, objectGraph.Students.Count);
+		Assert.IsEmpty(objectGraph.Universities);
+		Assert.HasCount(1, objectGraph.Students);
 		Assert.IsInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that a list property before the type name is skipped while looking for the type name,
+	/// so that the item is read as the derived type.
+	/// </summary>
 	[TestMethod]
 	public void SkipListBeforeTypeName()
 	{
@@ -70,19 +81,26 @@ public class ObjectGraphJsonShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadJson(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(typeof(StudentWithBirthDate), objectGraph.Students[1].GetType());
+		Assert.IsExactInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that an empty JSON object is read as a graph with empty collections.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptyObject()
 	{
 		var objectGraph2 = new MyObjectGraph();
 		objectGraph2.ReadJson(Encoding.UTF8.GetBytes("{}"));
 
-		Assert.AreEqual(0, objectGraph2.Universities.Count);
-		Assert.AreEqual(0, objectGraph2.Students.Count);
+		Assert.IsEmpty(objectGraph2.Universities);
+		Assert.IsEmpty(objectGraph2.Students);
 	}
 
+	/// <summary>
+	/// Checks that a written graph is read back with the items of its filled collection, and its
+	/// empty collection stays empty.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptyCollection()
 	{
@@ -99,12 +117,15 @@ public class ObjectGraphJsonShould
 		var objectGraph2 = new MyObjectGraph();
 		objectGraph2.ReadJson(stream.ToArray());
 
-		Assert.AreEqual(1, objectGraph2.Universities.Count);
+		Assert.HasCount(1, objectGraph2.Universities);
 		Assert.AreEqual("Uni 1", objectGraph2.Universities[1].Name);
 
-		Assert.AreEqual(0, objectGraph2.Students.Count);
+		Assert.IsEmpty(objectGraph2.Students);
 	}
 
+	/// <summary>
+	/// Checks that null values of nullable properties replace their initial values.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullOverInitialValue()
 	{
@@ -125,6 +146,9 @@ public class ObjectGraphJsonShould
 		Assert.IsNull(objectGraph.Universities[1].Rank);
 	}
 
+	/// <summary>
+	/// Checks that a null value of a non-nullable property keeps the property's initial value.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialValueOfNonNullablePropertyForNull()
 	{
@@ -143,6 +167,9 @@ public class ObjectGraphJsonShould
 		Assert.AreEqual("Initial country", objectGraph.Universities[1].Country);
 	}
 
+	/// <summary>
+	/// Checks that a null value of a list property keeps the initial empty list.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialListForNull()
 	{
@@ -162,6 +189,9 @@ public class ObjectGraphJsonShould
 		Assert.IsEmpty(objectGraph.Universities[1].Managers);
 	}
 
+	/// <summary>
+	/// Checks that properties missing from the document keep their initial values.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialValueOfMissingProperty()
 	{
@@ -180,6 +210,9 @@ public class ObjectGraphJsonShould
 		Assert.AreEqual(1, objectGraph.Universities[1].Rank);
 	}
 
+	/// <summary>
+	/// Checks that ReadFromJsonFiles reads each collection from its own file.
+	/// </summary>
 	[TestMethod]
 	public void ReadFromFiles()
 	{
@@ -210,15 +243,19 @@ public class ObjectGraphJsonShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadFromJsonFiles(tempDir.FullName);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
 		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
 
-		Assert.AreEqual(2, objectGraph.Students.Count);
+		Assert.HasCount(2, objectGraph.Students);
 		Assert.AreEqual("Student 1", objectGraph.Students[1].Name);
 		Assert.AreEqual("Student 2", objectGraph.Students[2].Name);
 	}
 
+	/// <summary>
+	/// Checks that ReadFromJsonFiles reads the items of a partitioned collection from all partition
+	/// files without marking anything modified.
+	/// </summary>
 	[TestMethod]
 	public void ReadFromFilesWithPartition()
 	{
@@ -247,13 +284,17 @@ public class ObjectGraphJsonShould
 		objectGraph.ReadFromJsonFiles(tempDir.FullName);
 
 		Assert.IsFalse(((IObjectCollection)objectGraph.Universities).IsModified);
-		Assert.AreEqual(0, ((IObjectCollection)objectGraph.Universities).ModifiedPartitions.Count);
+		Assert.IsEmpty(((IObjectCollection)objectGraph.Universities).ModifiedPartitions);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
 		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
 	}
 
+	/// <summary>
+	/// Checks that reading an item from a partition file other than its own marks the whole
+	/// collection modified.
+	/// </summary>
 	[TestMethod]
 	public void ReadWrongPartitionFromFiles()
 	{
@@ -276,6 +317,10 @@ public class ObjectGraphJsonShould
 		Assert.IsTrue(((IObjectCollection)objectGraph.Universities).IsModified);
 	}
 
+	/// <summary>
+	/// Checks that WriteToJsonFiles writes each collection to its own file, without the items of
+	/// the other collections.
+	/// </summary>
 	[TestMethod]
 	public void WriteToFiles()
 	{
@@ -318,6 +363,10 @@ public class ObjectGraphJsonShould
 		Assert.DoesNotContain("\"universities\":", students);
 	}
 
+	/// <summary>
+	/// Checks that WriteToJsonFiles writes each item of a partitioned collection to the file of its
+	/// partition only.
+	/// </summary>
 	[TestMethod]
 	public void WriteToFilesWithPartition()
 	{
@@ -358,6 +407,10 @@ public class ObjectGraphJsonShould
 		Assert.Contains("\"name\":\"Uni 3\"", businessUniversities);
 	}
 
+	/// <summary>
+	/// Checks that WriteToJsonFiles deletes the files of empty partitions and the unpartitioned
+	/// file of a partitioned collection.
+	/// </summary>
 	[TestMethod]
 	public void DeleteEmptyPartitionFiles()
 	{
@@ -381,6 +434,10 @@ public class ObjectGraphJsonShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.json")));
 	}
 
+	/// <summary>
+	/// Checks that WriteToJsonFiles rewrites the files of a collection marked modified but not
+	/// those of an unmodified collection.
+	/// </summary>
 	[TestMethod]
 	public void OnlyWriteModifiedCollectionFiles()
 	{
@@ -420,6 +477,10 @@ public class ObjectGraphJsonShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
 	}
 
+	/// <summary>
+	/// Checks that WriteToJsonFiles rewrites only the partition files of added or explicitly marked
+	/// items, and no unmodified collection files.
+	/// </summary>
 	[TestMethod]
 	public void OnlyWriteModifiedPartitionFiles()
 	{
@@ -472,6 +533,9 @@ public class ObjectGraphJsonShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.json")));
 	}
 
+	/// <summary>
+	/// Checks that writing the whole graph to a stream resets IsModified and ModifiedPartitions.
+	/// </summary>
 	[TestMethod]
 	public void ClearModifiedPartitionsWhenWritingToStream()
 	{
@@ -484,9 +548,13 @@ public class ObjectGraphJsonShould
 		objectGraph.WriteJson(stream);
 
 		Assert.IsFalse(collection.IsModified);
-		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+		Assert.IsEmpty(collection.ModifiedPartitions);
 	}
 
+	/// <summary>
+	/// Checks that writing a single collection to a stream resets its IsModified and
+	/// ModifiedPartitions.
+	/// </summary>
 	[TestMethod]
 	public void ClearModifiedPartitionsWhenWritingCollectionToStream()
 	{
@@ -499,9 +567,12 @@ public class ObjectGraphJsonShould
 		objectGraph.WriteJson(stream, "universities");
 
 		Assert.IsFalse(collection.IsModified);
-		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+		Assert.IsEmpty(collection.ModifiedPartitions);
 	}
 
+	/// <summary>
+	/// Checks that dates and times are written in ISO format whatever the current culture.
+	/// </summary>
 	[TestMethod, DoNotParallelize]
 	[DataRow("fi-FI")]
 	[DataRow("th-TH")]
@@ -532,6 +603,9 @@ public class ObjectGraphJsonShould
 		Assert.Contains("\"birthTime\":\"04:05:06.0070080\"", json);
 	}
 
+	/// <summary>
+	/// Checks that dates and times in ISO format are read correctly whatever the current culture.
+	/// </summary>
 	[TestMethod, DoNotParallelize]
 	[DataRow("fi-FI")]
 	[DataRow("th-TH")]
@@ -565,6 +639,10 @@ public class ObjectGraphJsonShould
 		Assert.AreEqual(new TimeOnly(4, 5, 6, 7, 8), student.BirthTime);
 	}
 
+	/// <summary>
+	/// Checks that a write that fails because of an invalid value keeps the existing file unchanged
+	/// and leaves no other file behind.
+	/// </summary>
 	[TestMethod]
 	public void KeepExistingFileWhenWriteFails()
 	{
@@ -579,9 +657,12 @@ public class ObjectGraphJsonShould
 		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.WriteToJsonFiles(tempDir.FullName));
 
 		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
-		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
+		Assert.AreSequenceEqual([fileName], Directory.GetFiles(tempDir.FullName));
 	}
 
+	/// <summary>
+	/// Checks that removing an item rewrites its partition file without that item.
+	/// </summary>
 	[TestMethod]
 	public void RewritePartitionFileWithoutRemovedItem()
 	{
@@ -600,6 +681,10 @@ public class ObjectGraphJsonShould
 		Assert.DoesNotContain("\"name\":\"Uni 2\"", arts);
 	}
 
+	/// <summary>
+	/// Checks that a collection read from a single file is written to partition files once it has a
+	/// PartitionSelector, and the single file is deleted.
+	/// </summary>
 	[TestMethod]
 	public void MoveCollectionFileIntoPartitionFiles()
 	{
@@ -613,11 +698,15 @@ public class ObjectGraphJsonShould
 		objectGraph.ReadFromJsonFiles(tempDir.FullName);
 		objectGraph.WriteToJsonFiles(tempDir.FullName);
 
-		CollectionAssert.AreEquivalent(
-			new[] { "universities.arts.json", "universities.business.json" },
-			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName).ToArray());
+		Assert.AreSequenceEqual(
+			["universities.arts.json", "universities.business.json"],
+			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName),
+			SequenceOrder.InAnyOrder);
 	}
 
+	/// <summary>
+	/// Checks that writing a single collection to a stream writes a JSON array of its items only.
+	/// </summary>
 	[TestMethod]
 	public void WriteSingleCollectionAsArray()
 	{

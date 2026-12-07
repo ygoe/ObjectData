@@ -9,6 +9,10 @@ namespace Unclassified.ObjectData.UnitTests.Lys;
 [TestClass]
 public class Utf8LysReaderShouldFailTo
 {
+	/// <summary>
+	/// Checks that a document that is a single value instead of an object or list throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadRootValue()
 	{
@@ -18,6 +22,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Root level must be an object or a list.", 1, 1);
 	}
 
+	/// <summary>
+	/// Checks that a CR that is not followed by an LF throws a LysException at the CR.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a: 1\rb: 2", 1, 5)]
 	[DataRow("a: \"x\"\rb: 2", 1, 7)]
@@ -33,6 +40,10 @@ public class Utf8LysReaderShouldFailTo
 			lineNumber, bytePositionInLine);
 	}
 
+	/// <summary>
+	/// Checks that a property name with a quote or pipe is not accepted as a property and throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("x: 1\na\"b: 1\n")]
 	[DataRow("x: 1\na|b: 1\n")]
@@ -41,6 +52,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Objects must have properties.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that an indentation of 64 spaces throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadIndentationTooDeep()
 	{
@@ -49,6 +63,10 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Indentation too deep.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that a value outdented to the root of a list instead of another list item throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadOutdentedValueInsteadOfListItem()
 	{
@@ -60,6 +78,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Unexpected data instead of another list item.", 3, 1);
 	}
 
+	/// <summary>
+	/// Checks that a line whose indentation matches no open level throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadInconsistentIndentation()
 	{
@@ -71,6 +92,10 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Inconsistent indentation.", 3, 1);
 	}
 
+	/// <summary>
+	/// Checks that a nested list after a property with a value in a list item object throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadListAfterListObjectPropertyValue()
 	{
@@ -81,6 +106,10 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Cannot define nested list when a value was already set.", 2, 5);
 	}
 
+	/// <summary>
+	/// Checks that a nested list or object after a property that already has a value throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a: 1\n  - 2")]
 	[DataRow("a: 1\n  b: 2")]
@@ -92,6 +121,9 @@ public class Utf8LysReaderShouldFailTo
 			2, 1);
 	}
 
+	/// <summary>
+	/// Checks that an indented plain value below a property name throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadIndentedValue()
 	{
@@ -102,6 +134,10 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "More indentation must be an object with properties or a list.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that a value without a dash after a list item at the same level throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadValueInsteadOfListItem()
 	{
@@ -112,6 +148,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Missing next list item.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that a list item with only a dash and a space throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptyListItem()
 	{
@@ -122,6 +161,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Missing value in list item.", 3, 1);
 	}
 
+	/// <summary>
+	/// Checks that more data after a value on the same line throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadDataAfterValue()
 	{
@@ -131,6 +173,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Unexpected data after value.", 1, 6);
 	}
 
+	/// <summary>
+	/// Checks that data after the pipe that starts a raw string throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadDataAfterRawStringStart()
 	{
@@ -140,6 +185,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Unexpected data after raw string start.", 1, 5);
 	}
 
+	/// <summary>
+	/// Checks that a malformed number throws a LysException at the number.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a: 1a")]
 	[DataRow("a: -\t")]
@@ -151,6 +199,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(ToCrLf(source)), "Invalid numeric format.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that an incomplete date or time throws a LysException at the value.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a: 2024-")]
 	[DataRow("a: 2024-01")]
@@ -165,6 +216,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(ToCrLf(source)), "Invalid numeric format.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that data directly after a date-time or time throws a LysException at the value.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a: 2024-01-01T00:00:00x")]
 	[DataRow("a: 00:00:00x")]
@@ -173,6 +227,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(ToCrLf(source)), "Invalid numeric format.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that an unquoted word after a property name throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadDataAfterPropertyName()
 	{
@@ -182,6 +239,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Unexpected data after property name.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that an unquoted word in a list item throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadDataInListItem()
 	{
@@ -191,6 +251,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Unexpected data in list item.", 1, 3);
 	}
 
+	/// <summary>
+	/// Checks that a line without a colon in an object throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectWithoutProperty()
 	{
@@ -201,6 +264,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Objects must have properties.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that an object nested beyond the maximum depth throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectNestingTooDeep()
 	{
@@ -211,6 +277,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Nesting too deep.", 2, 1);
 	}
 
+	/// <summary>
+	/// Checks that a list nested beyond the maximum depth throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadListNestingTooDeep()
 	{
@@ -220,6 +289,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Nesting too deep.", 1, 51);
 	}
 
+	/// <summary>
+	/// Checks that a quoted string without a closing quote on its line throws a LysException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("- \"a\n")]
 	[DataRow("- \"a\n  b\"")]
@@ -229,6 +301,9 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(ToCrLf(source)), "Unterminated quoted string.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that a backslash at the end of the source throws a LysException.
+	/// </summary>
 	[TestMethod]
 	public void ReadIncompleteEscapeSequence()
 	{
@@ -238,6 +313,10 @@ public class Utf8LysReaderShouldFailTo
 		AssertLysException(() => RunReader(source), "Incomplete backslash escape sequence found.", 1, 4);
 	}
 
+	/// <summary>
+	/// Checks that a backslash followed by an unknown character or a line break throws a
+	/// LysException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("- \"a\\z\"")]
 	[DataRow("- \"a\\\n  b\"")]
@@ -249,6 +328,9 @@ public class Utf8LysReaderShouldFailTo
 			1, 5);
 	}
 
+	/// <summary>
+	/// Checks that the first property of a list item object without a value throws a LysException.
+	/// </summary>
 	[TestMethod]
 	[DataRow("- a:\n- b: 1", 2, 1)]
 	[DataRow("list:\n  - a:\nb: 1", 3, 1)]
@@ -266,6 +348,9 @@ public class Utf8LysReaderShouldFailTo
 			lineNumber, bytePositionInLine);
 	}
 
+	/// <summary>
+	/// Checks that every typed getter throws an InvalidOperationException for a string token.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(Utf8LysReader.GetInt8))]
 	[DataRow(nameof(Utf8LysReader.GetUInt8))]
@@ -327,6 +412,10 @@ public class Utf8LysReaderShouldFailTo
 		Assert.ThrowsExactly<InvalidOperationException>(() => action(source));
 	}
 
+	/// <summary>
+	/// Checks that a getter throws a LysException with the value's position when the value is out
+	/// of range or invalid for the requested type, after the reader has moved on.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(Utf8LysReader.GetInt8), "300", "Value 300 is out of range for SByte.")]
 	[DataRow(nameof(Utf8LysReader.GetUInt8), "-1", "Value -1 is out of range for Byte.")]

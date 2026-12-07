@@ -8,6 +8,9 @@ namespace Unclassified.ObjectData.UnitTests.Lys;
 [TestClass]
 public class LysExceptionShould
 {
+	/// <summary>
+	/// Checks that an exception with only a message keeps the message and has no position.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithMessage()
 	{
@@ -19,6 +22,9 @@ public class LysExceptionShould
 		Assert.IsNull(ex.InnerException);
 	}
 
+	/// <summary>
+	/// Checks that an exception with a position appends the line and column to its message.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithMessageAndPosition()
 	{
@@ -30,6 +36,9 @@ public class LysExceptionShould
 		Assert.IsNull(ex.InnerException);
 	}
 
+	/// <summary>
+	/// Checks that an exception with an inner exception keeps it and has no position.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithMessageAndInner()
 	{
@@ -42,6 +51,10 @@ public class LysExceptionShould
 		Assert.AreEqual(innerEx, ex.InnerException);
 	}
 
+	/// <summary>
+	/// Checks that an exception with a position and an inner exception keeps both and appends the
+	/// position to its message.
+	/// </summary>
 	[TestMethod]
 	public void ConstructWithMessageAndPositionAndInner()
 	{

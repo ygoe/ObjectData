@@ -16,6 +16,9 @@ public class SerializedNamesShould
 	private const string MeasurementLys =
 		"co2: 1.5\nhttpServer: \"a\"\ngas: \"tvoc\"\ngases: \"co2,tvoc\"\n";
 
+	/// <summary>
+	/// Checks that JSON names of properties and enum values with acronyms are written in camelCase.
+	/// </summary>
 	[TestMethod]
 	public void WriteAcronymsInCamelCase()
 	{
@@ -39,6 +42,9 @@ public class SerializedNamesShould
 		Assert.AreEqual(MeasurementJson, json);
 	}
 
+	/// <summary>
+	/// Checks that JSON names of properties and enum values with acronyms are read in camelCase.
+	/// </summary>
 	[TestMethod]
 	public void ReadAcronymsInCamelCase()
 	{
@@ -54,6 +60,9 @@ public class SerializedNamesShould
 		Assert.AreEqual(Gases.CO2 | Gases.TVOC, measurement.Gases);
 	}
 
+	/// <summary>
+	/// Checks that Lys names of properties and enum values with acronyms are written in camelCase.
+	/// </summary>
 	[TestMethod]
 	public void WriteAcronymsInCamelCaseInLys()
 	{
@@ -75,6 +84,9 @@ public class SerializedNamesShould
 		Assert.AreEqual(MeasurementLys, lys);
 	}
 
+	/// <summary>
+	/// Checks that Lys names of properties and enum values with acronyms are read in camelCase.
+	/// </summary>
 	[TestMethod]
 	public void ReadAcronymsInCamelCaseInLys()
 	{

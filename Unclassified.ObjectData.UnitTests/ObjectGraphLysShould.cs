@@ -9,6 +9,9 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphLysShould
 {
+	/// <summary>
+	/// Checks that an item with a null type name is read as the base type.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullTypeName()
 	{
@@ -21,11 +24,15 @@ public class ObjectGraphLysShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
-		Assert.AreEqual(1, objectGraph.Students.Count);
-		Assert.AreEqual(typeof(Student), objectGraph.Students[1].GetType());
+		Assert.IsEmpty(objectGraph.Universities);
+		Assert.HasCount(1, objectGraph.Students);
+		Assert.IsExactInstanceOfType<Student>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that an object property before the type name is skipped while looking for the type
+	/// name, so that the item is read as the derived type.
+	/// </summary>
 	[TestMethod]
 	public void SkipSubobjectBeforeTypeName()
 	{
@@ -40,11 +47,15 @@ public class ObjectGraphLysShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(0, objectGraph.Universities.Count);
-		Assert.AreEqual(1, objectGraph.Students.Count);
+		Assert.IsEmpty(objectGraph.Universities);
+		Assert.HasCount(1, objectGraph.Students);
 		Assert.IsInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that a list property before the type name is skipped while looking for the type name,
+	/// so that the item is read as the derived type.
+	/// </summary>
 	[TestMethod]
 	public void SkipListBeforeTypeName()
 	{
@@ -60,19 +71,26 @@ public class ObjectGraphLysShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(typeof(StudentWithBirthDate), objectGraph.Students[1].GetType());
+		Assert.IsExactInstanceOfType<StudentWithBirthDate>(objectGraph.Students[1]);
 	}
 
+	/// <summary>
+	/// Checks that an empty source is read as a graph with empty collections.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptySource()
 	{
 		var objectGraph2 = new MyObjectGraph();
 		objectGraph2.ReadLys([]);
 
-		Assert.AreEqual(0, objectGraph2.Universities.Count);
-		Assert.AreEqual(0, objectGraph2.Students.Count);
+		Assert.IsEmpty(objectGraph2.Universities);
+		Assert.IsEmpty(objectGraph2.Students);
 	}
 
+	/// <summary>
+	/// Checks that a written graph is read back with the items of its filled collection, and its
+	/// empty collection stays empty.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptyCollection()
 	{
@@ -89,12 +107,15 @@ public class ObjectGraphLysShould
 		var objectGraph2 = new MyObjectGraph();
 		objectGraph2.ReadLys(stream.ToArray());
 
-		Assert.AreEqual(1, objectGraph2.Universities.Count);
+		Assert.HasCount(1, objectGraph2.Universities);
 		Assert.AreEqual("Uni 1", objectGraph2.Universities[1].Name);
 
-		Assert.AreEqual(0, objectGraph2.Students.Count);
+		Assert.IsEmpty(objectGraph2.Students);
 	}
 
+	/// <summary>
+	/// Checks that null values of nullable properties replace their initial values.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullOverInitialValue()
 	{
@@ -112,6 +133,9 @@ public class ObjectGraphLysShould
 		Assert.IsNull(objectGraph.Universities[1].Rank);
 	}
 
+	/// <summary>
+	/// Checks that a null value of a non-nullable property keeps the property's initial value.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialValueOfNonNullablePropertyForNull()
 	{
@@ -127,6 +151,9 @@ public class ObjectGraphLysShould
 		Assert.AreEqual("Initial country", objectGraph.Universities[1].Country);
 	}
 
+	/// <summary>
+	/// Checks that a null value of a list property keeps the initial empty list.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialListForNull()
 	{
@@ -143,6 +170,9 @@ public class ObjectGraphLysShould
 		Assert.IsEmpty(objectGraph.Universities[1].Managers);
 	}
 
+	/// <summary>
+	/// Checks that properties missing from the document keep their initial values.
+	/// </summary>
 	[TestMethod]
 	public void KeepInitialValueOfMissingProperty()
 	{
@@ -158,6 +188,9 @@ public class ObjectGraphLysShould
 		Assert.AreEqual(1, objectGraph.Universities[1].Rank);
 	}
 
+	/// <summary>
+	/// Checks that ReadFromLysFiles reads each collection from its own file.
+	/// </summary>
 	[TestMethod]
 	public void ReadFromFiles()
 	{
@@ -180,15 +213,19 @@ public class ObjectGraphLysShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadFromLysFiles(tempDir.FullName);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
 		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
 
-		Assert.AreEqual(2, objectGraph.Students.Count);
+		Assert.HasCount(2, objectGraph.Students);
 		Assert.AreEqual("Student 1", objectGraph.Students[1].Name);
 		Assert.AreEqual("Student 2", objectGraph.Students[2].Name);
 	}
 
+	/// <summary>
+	/// Checks that ReadFromLysFiles reads the items of a partitioned collection from all partition
+	/// files without marking anything modified.
+	/// </summary>
 	[TestMethod]
 	public void ReadFromFilesWithPartition()
 	{
@@ -211,13 +248,17 @@ public class ObjectGraphLysShould
 		objectGraph.ReadFromLysFiles(tempDir.FullName);
 
 		Assert.IsFalse(((IObjectCollection)objectGraph.Universities).IsModified);
-		Assert.AreEqual(0, ((IObjectCollection)objectGraph.Universities).ModifiedPartitions.Count);
+		Assert.IsEmpty(((IObjectCollection)objectGraph.Universities).ModifiedPartitions);
 
-		Assert.AreEqual(2, objectGraph.Universities.Count);
+		Assert.HasCount(2, objectGraph.Universities);
 		Assert.AreEqual("Uni 1", objectGraph.Universities[1].Name);
 		Assert.AreEqual("Uni 2", objectGraph.Universities[2].Name);
 	}
 
+	/// <summary>
+	/// Checks that reading an item from a partition file other than its own marks the whole
+	/// collection modified.
+	/// </summary>
 	[TestMethod]
 	public void ReadWrongPartitionFromFiles()
 	{
@@ -237,6 +278,10 @@ public class ObjectGraphLysShould
 		Assert.IsTrue(((IObjectCollection)objectGraph.Universities).IsModified);
 	}
 
+	/// <summary>
+	/// Checks that WriteToLysFiles writes each collection to its own file, without the items of the
+	/// other collections.
+	/// </summary>
 	[TestMethod]
 	public void WriteToFiles()
 	{
@@ -279,6 +324,10 @@ public class ObjectGraphLysShould
 		Assert.DoesNotContain("universities:", students);
 	}
 
+	/// <summary>
+	/// Checks that WriteToLysFiles writes each item of a partitioned collection to the file of its
+	/// partition only.
+	/// </summary>
 	[TestMethod]
 	public void WriteToFilesWithPartition()
 	{
@@ -319,6 +368,10 @@ public class ObjectGraphLysShould
 		Assert.Contains("name: \"Uni 3\"", businessUniversities);
 	}
 
+	/// <summary>
+	/// Checks that WriteToLysFiles deletes the files of empty partitions and the unpartitioned file
+	/// of a partitioned collection.
+	/// </summary>
 	[TestMethod]
 	public void DeleteEmptyPartitionFiles()
 	{
@@ -342,6 +395,10 @@ public class ObjectGraphLysShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "universities.lys")));
 	}
 
+	/// <summary>
+	/// Checks that WriteToLysFiles rewrites the files of a collection marked modified but not those
+	/// of an unmodified collection.
+	/// </summary>
 	[TestMethod]
 	public void OnlyWriteModifiedCollectionFiles()
 	{
@@ -381,6 +438,10 @@ public class ObjectGraphLysShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.lys")));
 	}
 
+	/// <summary>
+	/// Checks that WriteToLysFiles rewrites only the partition files of added or explicitly marked
+	/// items, and no unmodified collection files.
+	/// </summary>
 	[TestMethod]
 	public void OnlyWriteModifiedPartitionFiles()
 	{
@@ -433,6 +494,10 @@ public class ObjectGraphLysShould
 		Assert.IsFalse(File.Exists(Path.Combine(tempDir.FullName, "students.lys")));
 	}
 
+	/// <summary>
+	/// Checks that a list of strings is read with both a raw multi-line string and a quoted string
+	/// as elements.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringsInList()
 	{
@@ -444,16 +509,19 @@ public class ObjectGraphLysShould
 			        Line 1
 			        Line 2
 			      - "Quoted"
-			""";
+			""".ReplaceLineEndings("\r\n");
 
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
 
-		CollectionAssert.AreEqual(
-			new[] { "Line 1\r\nLine 2", "Quoted" },
+		Assert.AreSequenceEqual(
+			["Line 1\r\nLine 2", "Quoted"],
 			objectGraph.Universities[1].Managers);
 	}
 
+	/// <summary>
+	/// Checks that a written DateTime is read back with the same value and DateTimeKind.
+	/// </summary>
 	[TestMethod]
 	[DataRow(DateTimeKind.Utc)]
 	[DataRow(DateTimeKind.Local)]
@@ -474,6 +542,9 @@ public class ObjectGraphLysShould
 		Assert.AreEqual(dateTime, readDateTime);
 	}
 
+	/// <summary>
+	/// Checks that a flags enum is read from none, a single value and comma-separated values.
+	/// </summary>
 	[TestMethod]
 	public void ReadFlagsEnum()
 	{
@@ -493,12 +564,15 @@ public class ObjectGraphLysShould
 		var objectGraph = new MyObjectGraph();
 		objectGraph.ReadLys(Encoding.UTF8.GetBytes(source));
 
-		Assert.AreEqual(3, objectGraph.Universities.Count);
+		Assert.HasCount(3, objectGraph.Universities);
 		Assert.AreEqual(SupportedPatterns.None, objectGraph.Universities[1].SupportedPatterns);
 		Assert.AreEqual(SupportedPatterns.Single, objectGraph.Universities[2].SupportedPatterns);
 		Assert.AreEqual(SupportedPatterns.Single | SupportedPatterns.Triple, objectGraph.Universities[3].SupportedPatterns);
 	}
 
+	/// <summary>
+	/// Checks that a flags enum is written as none, a single value and comma-separated values.
+	/// </summary>
 	[TestMethod]
 	public void WriteFlagsEnum()
 	{
@@ -533,6 +607,9 @@ public class ObjectGraphLysShould
 		Assert.Contains("supportedPatterns: \"single,triple\"", universities);
 	}
 
+	/// <summary>
+	/// Checks that writing the whole graph to a stream resets IsModified and ModifiedPartitions.
+	/// </summary>
 	[TestMethod]
 	public void ClearModifiedPartitionsWhenWritingToStream()
 	{
@@ -545,9 +622,13 @@ public class ObjectGraphLysShould
 		objectGraph.WriteLys(stream);
 
 		Assert.IsFalse(collection.IsModified);
-		Assert.AreEqual(0, collection.ModifiedPartitions.Count);
+		Assert.IsEmpty(collection.ModifiedPartitions);
 	}
 
+	/// <summary>
+	/// Checks that a write that fails because of an invalid property name keeps the existing file
+	/// unchanged and leaves no other file behind.
+	/// </summary>
 	[TestMethod]
 	public void KeepExistingFileWhenWriteFails()
 	{
@@ -562,9 +643,12 @@ public class ObjectGraphLysShould
 		Assert.ThrowsExactly<ArgumentException>(() => objectGraph.WriteToLysFiles(tempDir.FullName));
 
 		Assert.AreEqual(writtenText, File.ReadAllText(fileName));
-		CollectionAssert.AreEqual(new[] { fileName }, Directory.GetFiles(tempDir.FullName));
+		Assert.AreSequenceEqual([fileName], Directory.GetFiles(tempDir.FullName));
 	}
 
+	/// <summary>
+	/// Checks that removing an item rewrites its partition file without that item.
+	/// </summary>
 	[TestMethod]
 	public void RewritePartitionFileWithoutRemovedItem()
 	{
@@ -583,6 +667,10 @@ public class ObjectGraphLysShould
 		Assert.DoesNotContain("name: \"Uni 2\"", arts);
 	}
 
+	/// <summary>
+	/// Checks that a collection read from a single file is written to partition files once it has a
+	/// PartitionSelector, and the single file is deleted.
+	/// </summary>
 	[TestMethod]
 	public void MoveCollectionFileIntoPartitionFiles()
 	{
@@ -600,11 +688,16 @@ public class ObjectGraphLysShould
 		objectGraph.ReadFromLysFiles(tempDir.FullName);
 		objectGraph.WriteToLysFiles(tempDir.FullName);
 
-		CollectionAssert.AreEquivalent(
-			new[] { "universities.arts.lys", "universities.business.lys" },
-			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName).ToArray());
+		Assert.AreSequenceEqual(
+			["universities.arts.lys", "universities.business.lys"],
+			Directory.GetFiles(tempDir.FullName).Select(Path.GetFileName),
+			SequenceOrder.InAnyOrder);
 	}
 
+	/// <summary>
+	/// Checks that multi-line strings with trailing line breaks, leading spaces or empty lines are
+	/// read back unchanged from files.
+	/// </summary>
 	[TestMethod]
 	[DataRow("line 1\nline 2")]
 	[DataRow("line 1\nline 2\n")]

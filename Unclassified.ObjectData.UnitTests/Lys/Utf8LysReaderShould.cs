@@ -10,6 +10,10 @@ namespace Unclassified.ObjectData.UnitTests.Lys;
 [TestClass]
 public class Utf8LysReaderShould
 {
+	/// <summary>
+	/// Checks that the reader reports its options, depth, line, position in line and bytes consumed
+	/// before and after each token.
+	/// </summary>
 	[TestMethod]
 	public void GetStatus()
 	{
@@ -50,6 +54,9 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(6, reader.BytesConsumed);
 	}
 
+	/// <summary>
+	/// Checks that a UTF-8 byte order mark at the start of the source is skipped.
+	/// </summary>
 	[TestMethod]
 	public void ReadByteOrderMark()
 	{
@@ -61,9 +68,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that comments on their own lines, also indented ones, are read as comment tokens
+	/// without the hash.
+	/// </summary>
 	[TestMethod]
 	public void ReadComments()
 	{
@@ -79,9 +90,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that spaces and tabs between a property name and its colon are not part of the name.
+	/// </summary>
 	[TestMethod]
 	public void ReadPropertyNameWithTrailingSpace()
 	{
@@ -107,9 +121,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a quoted string value is read without its quotes.
+	/// </summary>
 	[TestMethod]
 	public void ReadQuotedString()
 	{
@@ -126,9 +143,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a hash inside a quoted string is part of the string and does not start a
+	/// comment.
+	/// </summary>
 	[TestMethod]
 	public void ReadQuotedStringWithHash()
 	{
@@ -145,9 +166,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that escape sequences in a quoted string are read as the characters they stand for.
+	/// </summary>
 	[TestMethod]
 	public void ReadQuotedEscapedString()
 	{
@@ -164,9 +188,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a quoted string with an escape sequence that is longer than 400 characters is
+	/// read completely.
+	/// </summary>
 	[TestMethod]
 	public void ReadQuotedEscapedStringLong()
 	{
@@ -191,9 +219,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string is read as its lines without their common indentation.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringNoIndent()
 	{
@@ -213,9 +244,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string keeps the extra indentation of a middle line and the LF line breaks
+	/// of the source.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringIndentMiddle()
 	{
@@ -235,9 +270,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string keeps the extra indentation of its first lines relative to the
+	/// least indented line.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringIndentFirst()
 	{
@@ -257,9 +296,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string with several lines of 80 characters is read completely.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringLong()
 	{
@@ -287,9 +329,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an empty first line of a raw string is kept as a leading line break.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithEmptyLine()
 	{
@@ -310,9 +355,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an empty line in the middle of a raw string is kept.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithEmptyLineInMiddle()
 	{
@@ -332,9 +380,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a line break at the end of the source is not part of a raw string.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithTrailingNewLine()
 	{
@@ -354,9 +405,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a line break and a space at the end of the source are not part of a nested raw
+	/// string.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithTrailingNewLineAndSpace()
 	{
@@ -380,9 +435,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string ends at the next line with less indentation, which is read as the
+	/// next property.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithFollowingContent()
 	{
@@ -405,9 +464,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that empty lines between a raw string and the next property are not part of the raw
+	/// string.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithTrailingEmptyLinesAndFollowingContent()
 	{
@@ -430,9 +493,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a comment after the pipe that starts a raw string is read before the raw string.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringWithComment()
 	{
@@ -451,9 +517,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an empty first line of a raw string is kept, with or without a comment after the
+	/// pipe.
+	/// </summary>
 	[TestMethod]
 	[DataRow("key: |")]
 	[DataRow("key: | # comment")]
@@ -469,6 +539,10 @@ public class Utf8LysReaderShould
 		Assert.AreEqual("\n Line 1\nLine 2", reader.GetString());
 	}
 
+	/// <summary>
+	/// Checks that a pipe at the end of the source, also with trailing spaces or a comment, is read
+	/// as an empty raw string.
+	/// </summary>
 	[TestMethod]
 	[DataRow("key: |\n")]
 	[DataRow("key: |")]
@@ -487,17 +561,19 @@ public class Utf8LysReaderShould
 				reader.TokenType == LysTokenType.RawStringValue ? reader.GetString() : null));
 		}
 
-		CollectionAssert.AreEqual(
-			new (LysTokenType, string?)[]
-			{
+		Assert.AreSequenceEqual(
+			[
 				(LysTokenType.StartObject, null),
 				(LysTokenType.PropertyName, null),
 				(LysTokenType.RawStringValue, ""),
 				(LysTokenType.EndObjectOrList, null),
-			},
+			],
 			tokens);
 	}
 
+	/// <summary>
+	/// Checks that a raw string is read as a list item, followed by another item.
+	/// </summary>
 	[TestMethod]
 	public void ReadRawStringAsListItem()
 	{
@@ -517,9 +593,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that positive and negative integers are read as number tokens.
+	/// </summary>
 	[TestMethod]
 	public void ReadInteger()
 	{
@@ -539,9 +618,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a number with a fraction is read as a number token.
+	/// </summary>
 	[TestMethod]
 	public void ReadDouble()
 	{
@@ -558,9 +640,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a date with a time is read as a DateTime token.
+	/// </summary>
 	[TestMethod]
 	public void ReadDateTime()
 	{
@@ -577,13 +662,16 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a DateTime token is followed by the next property with CRLF or LF line breaks.
+	/// </summary>
 	[TestMethod]
 	[DataRow("\r\n")]
 	[DataRow("\n")]
-	public void ReadDateTime(string lineBreak)
+	public void ReadDateTimeFollowedByLineBreak(string lineBreak)
 	{
 		string source = ToLf("""
 			key: 2024-06-30T12:34:56.123456
@@ -601,9 +689,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a date-time with a positive, negative or Z offset is read as a DateTimeOffset
+	/// token, with any precision of the time.
+	/// </summary>
 	[TestMethod]
 	public void ReadDateTimeWithOffset()
 	{
@@ -644,9 +736,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a date is read as a Date token, also when a comment follows it directly or after
+	/// a space.
+	/// </summary>
 	[TestMethod]
 	public void ReadDate()
 	{
@@ -671,9 +767,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a time with seconds, fractions or only minutes is read as a Time token.
+	/// </summary>
 	[TestMethod]
 	public void ReadTime()
 	{
@@ -696,9 +795,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that yes and no are read as boolean tokens, also as property names.
+	/// </summary>
 	[TestMethod]
 	public void ReadBoolean()
 	{
@@ -719,9 +821,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that null is read as a null token.
+	/// </summary>
 	[TestMethod]
 	public void ReadNull()
 	{
@@ -738,9 +843,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a space or tab after null at the end of the source is ignored.
+	/// </summary>
 	[TestMethod]
 	[DataRow(" ")]
 	[DataRow("\t")]
@@ -759,9 +867,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a CRLF or LF after null at the end of the source ends the document on the next
+	/// line.
+	/// </summary>
 	[TestMethod]
 	[DataRow("\r\n")]
 	[DataRow("\n")]
@@ -778,9 +890,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a line break and a space after null at the end of the source are ignored.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullWithTrailingNewLineAndSpace()
 	{
@@ -797,9 +912,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a hash directly after null starts an empty comment.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullWithTrailingHash()
 	{
@@ -817,9 +935,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a property without a value, also with a trailing space, is read as null.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullImplicit()
 	{
@@ -845,9 +966,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a property without a value in a nested object is read as null before the object
+	/// ends.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullImplicitInSubObject()
 	{
@@ -873,9 +998,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a property without a value at the end of the source is read as null.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullImplicitAtEnd()
 	{
@@ -892,9 +1020,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an indented property block is read as a nested object, with comments and unusual
+	/// characters in property names.
+	/// </summary>
 	[TestMethod]
 	public void ReadSubObject()
 	{
@@ -920,9 +1052,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that several levels of nested objects are closed together when the indentation
+	/// returns to the root.
+	/// </summary>
 	[TestMethod]
 	public void ReadSubObjectNesting()
 	{
@@ -955,9 +1091,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that all nested objects are closed at the end of the source.
+	/// </summary>
 	[TestMethod]
 	public void ReadSubObjectOpenEnd()
 	{
@@ -986,9 +1125,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a nested object ends at the next less indented line after an empty line.
+	/// </summary>
 	[TestMethod]
 	public void ReadSubObjectEndAfterEmptyLine()
 	{
@@ -1013,9 +1155,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a comment after a nested object is read before the object ends.
+	/// </summary>
 	[TestMethod]
 	public void ReadSubObjectEndAfterComment()
 	{
@@ -1041,9 +1186,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a property without a value after a nested object is read as null when an empty
+	/// line and a skipped comment follow.
+	/// </summary>
 	[TestMethod]
 	public void ReadNullImplicitAfterSubObjectBeforeSkippedComment()
 	{
@@ -1072,9 +1221,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source, skipComments: true);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that dash lines at the root are read as a list of values.
+	/// </summary>
 	[TestMethod]
 	public void ReadList()
 	{
@@ -1092,9 +1244,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that indented dash lines below a property name are read as a list, with a trailing
+	/// comment.
+	/// </summary>
 	[TestMethod]
 	public void ReadListInObject()
 	{
@@ -1117,9 +1273,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a list in an object property in a list item is read with the right depths.
+	/// </summary>
 	[TestMethod]
 	public void ReadListInObjectInList()
 	{
@@ -1143,9 +1302,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a list that starts on the line of an outer item's dash continues at that
+	/// indentation.
+	/// </summary>
 	[TestMethod]
 	public void ReadListInListSameIndent()
 	{
@@ -1165,9 +1328,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that nested lists started on one line end one by one as the indentation decreases.
+	/// </summary>
 	[TestMethod]
 	public void ReadListInListLessIndent()
 	{
@@ -1191,9 +1357,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a list in a list in an object property ends before the next item of the outer
+	/// list.
+	/// </summary>
 	[TestMethod]
 	public void ReadListInListInObject()
 	{
@@ -1219,9 +1389,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that objects that start on the line of a list item's dash continue on the following
+	/// lines, also with a nested object.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectInList()
 	{
@@ -1255,9 +1429,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an explicit null as the first property of a list item object is followed by the
+	/// item's next property.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectInListWithExplicitNull()
 	{
@@ -1279,9 +1457,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an object in a list in an object property is read with the right depths.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectInListInObject()
 	{
@@ -1307,9 +1488,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that a property without a value at the end of the source, after a list of objects, is
+	/// read as null.
+	/// </summary>
 	[TestMethod]
 	public void ReadImplicitNullAfterListOfObjectsAtEndOfFile()
 	{
@@ -1346,9 +1531,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that comments inside and after a list item object, also indented deeper, belong to
+	/// that object.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectInListWithComments()
 	{
@@ -1379,9 +1568,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that an indentation of 63 spaces is still accepted.
+	/// </summary>
 	[TestMethod]
 	public void ReadMaxIndentation()
 	{
@@ -1389,9 +1581,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.Contains(tokens, (2, 2, LysTokenType.PropertyName, (string?)"b"));
+		Assert.Contains((2, 2, LysTokenType.PropertyName, (string?)"b"), tokens);
 	}
 
+	/// <summary>
+	/// Checks that lists nested up to the maximum depth on one line are read.
+	/// </summary>
 	[TestMethod]
 	public void ReadListMaxDepth()
 	{
@@ -1410,9 +1605,12 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that comments are not returned as tokens when SkipComments is set.
+	/// </summary>
 	[TestMethod]
 	public void SkipComments()
 	{
@@ -1442,9 +1640,13 @@ public class Utf8LysReaderShould
 
 		var tokens = RunReader(source, skipComments: true);
 
-		CollectionAssert.AreEqual(expectedTokens, tokens);
+		Assert.AreSequenceEqual(expectedTokens, tokens);
 	}
 
+	/// <summary>
+	/// Checks that SkipCurrentLevel skips a nested object, so that the next token is the following
+	/// property.
+	/// </summary>
 	[TestMethod]
 	public void SkipCurrentLevel()
 	{
@@ -1481,6 +1683,9 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(2, reader.GetInt32());
 	}
 
+	/// <summary>
+	/// Checks that GetString returns null for a null token.
+	/// </summary>
 	[TestMethod]
 	public void GetStringForNullValue()
 	{
@@ -1494,9 +1699,13 @@ public class Utf8LysReaderShould
 		reader.Read();   // PropertyName
 		reader.Read();   // NullValue
 
-		Assert.AreEqual(null, reader.GetString());
+		Assert.IsNull(reader.GetString());
 	}
 
+	/// <summary>
+	/// Checks that GetString returns a number token's text as written, while GetDouble returns its
+	/// value.
+	/// </summary>
 	[TestMethod]
 	public void GetStringForNumberValue()
 	{
@@ -1514,6 +1723,10 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(123.456, reader.GetDouble());
 	}
 
+	/// <summary>
+	/// Checks that every numeric getter returns the value of a number token, up to the limits of
+	/// its type.
+	/// </summary>
 	[TestMethod]
 	[DataRow(nameof(Utf8LysReader.GetInt8), "-128")]
 	[DataRow(nameof(Utf8LysReader.GetInt8), "127")]
@@ -1558,6 +1771,9 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(value, text);
 	}
 
+	/// <summary>
+	/// Checks that GetSingle reads .inf, -.inf and .nan as infinities and NaN.
+	/// </summary>
 	[TestMethod]
 	public void GetSingleInfinityAndNaN()
 	{
@@ -1586,6 +1802,9 @@ public class Utf8LysReaderShould
 		Assert.IsTrue(float.IsNaN(reader.GetSingle()));
 	}
 
+	/// <summary>
+	/// Checks that GetDouble reads .inf, -.inf and .nan as infinities and NaN.
+	/// </summary>
 	[TestMethod]
 	public void GetDoubleInfinityAndNaN()
 	{
@@ -1614,6 +1833,9 @@ public class Utf8LysReaderShould
 		Assert.IsTrue(double.IsNaN(reader.GetDouble()));
 	}
 
+	/// <summary>
+	/// Checks that GetDate returns the date part of a date-time with or without a zone.
+	/// </summary>
 	[TestMethod]
 	[DataRow("2001-02-03T04:05:06")]
 	[DataRow("2001-02-03T04:05:06Z")]
@@ -1630,6 +1852,9 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(new DateOnly(2001, 2, 3), reader.GetDate());
 	}
 
+	/// <summary>
+	/// Checks that GetTime returns the time part of a date-time with or without a zone.
+	/// </summary>
 	[TestMethod]
 	[DataRow("2001-02-03T04:05:06")]
 	[DataRow("2001-02-03T04:05:06Z")]
@@ -1646,6 +1871,9 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(new TimeOnly(4, 5, 6), reader.GetTime());
 	}
 
+	/// <summary>
+	/// Checks that the token position of a raw string is the position of its pipe.
+	/// </summary>
 	[TestMethod]
 	[DataRow("key: |\n  text", 1, 6)]
 	[DataRow("key: | # comment\n  text", 1, 6)]
@@ -1666,6 +1894,10 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(expectedBytePositionInLine, reader.TokenBytePositionInLine);
 	}
 
+	/// <summary>
+	/// Checks that GetDateTime returns the clock time as written, as UTC for Z and as Unspecified
+	/// without a zone.
+	/// </summary>
 	[TestMethod]
 	[DataRow("2001-02-03T04:05:06Z", "2001-02-03T04:05:06", DateTimeKind.Utc)]
 	[DataRow("2001-02-03T04:05:06", "2001-02-03T04:05:06", DateTimeKind.Unspecified)]
@@ -1689,6 +1921,10 @@ public class Utf8LysReaderShould
 		Assert.AreEqual(expectedKind, dateTime.Kind);
 	}
 
+	/// <summary>
+	/// Checks that GetDateTime returns a date-time with a numeric offset as the same instant in
+	/// local time.
+	/// </summary>
 	[TestMethod]
 	[DataRow("2001-02-03T04:05:06+02:00", "2001-02-03T02:05:06")]
 	[DataRow("2001-02-03T04:05:06+00:00", "2001-02-03T04:05:06")]

@@ -10,6 +10,9 @@ namespace Unclassified.ObjectData.UnitTests.Models;
 [TestClass]
 public class JsonObjectSerializerShould
 {
+	/// <summary>
+	/// Checks that a Lys document with nested objects and lists is read into an equal JsonObject.
+	/// </summary>
 	[TestMethod]
 	public void ReadNestedObjectsAndLists()
 	{

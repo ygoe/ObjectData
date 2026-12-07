@@ -10,6 +10,10 @@ namespace Unclassified.ObjectData.UnitTests.Lys;
 [TestClass]
 public class Utf8LysWriterShould
 {
+	/// <summary>
+	/// Checks that comments are written after a hash with the given space prefix, on a line of
+	/// their own where requested, and with the configured line break.
+	/// </summary>
 	[TestMethod]
 	public async Task WriteComments()
 	{
@@ -36,6 +40,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an object with one string property is written as a single key-value line.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectWithSingleProperty()
 	{
@@ -52,6 +59,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an object with several properties and a trailing comment is written line by
+	/// line, while the writer tracks its depth, position and bytes written.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectWithMultipleProperties()
 	{
@@ -84,6 +95,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that quotes, backslashes and control characters in a string are written as escape
+	/// sequences.
+	/// </summary>
 	[TestMethod]
 	public void WriteEscapedString()
 	{
@@ -100,6 +115,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a raw string is written after a pipe as indented lines, keeping the extra
+	/// indentation of a line.
+	/// </summary>
 	[TestMethod]
 	public void WriteRawString()
 	{
@@ -119,6 +138,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a multi-line string is written as a raw string when WriteMultiLineAsRawString is
+	/// set.
+	/// </summary>
 	[TestMethod]
 	public void WriteAutoRawString()
 	{
@@ -142,6 +165,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a null raw string is written as null.
+	/// </summary>
 	[TestMethod]
 	public void WriteRawStringNull()
 	{
@@ -158,6 +184,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a multi-line string written with WriteMultiLineAsRawString reads back unchanged,
+	/// also with trailing line breaks or spaces, empty lines, CRLF or leading spaces.
+	/// </summary>
 	[TestMethod]
 	[DataRow("a\nb", true)]
 	[DataRow("a\nb", false)]
@@ -196,6 +226,10 @@ public class Utf8LysWriterShould
 		Assert.AreEqual(value, readValue);
 	}
 
+	/// <summary>
+	/// Checks that integer numbers of every type, also nullable and null ones, are written in plain
+	/// digits.
+	/// </summary>
 	[TestMethod]
 	public void WriteIntegerNumber()
 	{
@@ -232,6 +266,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that double, float and decimal numbers, also nullable and null ones, are written
+	/// without trailing zeros.
+	/// </summary>
 	[TestMethod]
 	public void WriteDecimalNumber()
 	{
@@ -266,6 +304,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a list item's dash is padded with the indent character to the indent size, so
+	/// that an object in the item lines up with its following properties.
+	/// </summary>
 	[TestMethod]
 	[DataRow(' ', 2, "list:\n  - id: 1\n    n: 2\n  - 3\n")]
 	[DataRow(' ', 4, "list:\n    -   id: 1\n        n: 2\n    -   3\n")]
@@ -300,6 +342,10 @@ public class Utf8LysWriterShould
 		Assert.AreEqual(expectedLys, lys);
 	}
 
+	/// <summary>
+	/// Checks that a list written with padded dashes is read back with the same structure and
+	/// depths.
+	/// </summary>
 	[TestMethod]
 	[DataRow(' ', 4)]
 	[DataRow('\t', 1)]
@@ -332,9 +378,8 @@ public class Utf8LysWriterShould
 			tokens.Add((reader.CurrentDepth, reader.TokenType));
 		}
 
-		CollectionAssert.AreEqual(
-			new List<(int CurrentDepth, LysTokenType TokenType)>
-			{
+		Assert.AreSequenceEqual<(int CurrentDepth, LysTokenType TokenType)>(
+			[
 				(1, LysTokenType.StartObject),
 				(1, LysTokenType.PropertyName),
 				(2, LysTokenType.StartList),
@@ -347,10 +392,14 @@ public class Utf8LysWriterShould
 				(2, LysTokenType.NumberValue),
 				(1, LysTokenType.EndObjectOrList),
 				(0, LysTokenType.EndObjectOrList),
-			},
+			],
 			tokens);
 	}
 
+	/// <summary>
+	/// Checks that a double is written with the shortest digits that keep its value, without
+	/// exponent notation.
+	/// </summary>
 	[TestMethod]
 	[DataRow(0.1, "0.1")]
 	[DataRow(0.3, "0.3")]
@@ -373,6 +422,10 @@ public class Utf8LysWriterShould
 		Assert.AreEqual($"key: {expectedText}\n", lys);
 	}
 
+	/// <summary>
+	/// Checks that a float is written with the shortest digits that keep its value, without
+	/// exponent notation.
+	/// </summary>
 	[TestMethod]
 	[DataRow(-12.34f, "-12.34")]
 	[DataRow(1e-7f, "0.0000001")]
@@ -390,6 +443,10 @@ public class Utf8LysWriterShould
 		Assert.AreEqual($"key: {expectedText}\n", lys);
 	}
 
+	/// <summary>
+	/// Checks that extreme and non-terminating doubles and negative zero read back with the same
+	/// bits.
+	/// </summary>
 	[TestMethod]
 	[DataRow(double.Epsilon)]
 	[DataRow(double.MaxValue)]
@@ -416,6 +473,9 @@ public class Utf8LysWriterShould
 			BitConverter.DoubleToInt64Bits(readValue));
 	}
 
+	/// <summary>
+	/// Checks that extreme and non-terminating floats read back with the same bits.
+	/// </summary>
 	[TestMethod]
 	[DataRow(float.Epsilon)]
 	[DataRow(float.MaxValue)]
@@ -439,6 +499,9 @@ public class Utf8LysWriterShould
 		Assert.AreEqual(BitConverter.SingleToInt32Bits(value), BitConverter.SingleToInt32Bits(readValue));
 	}
 
+	/// <summary>
+	/// Checks that a decimal is written with all its significant digits and without trailing zeros.
+	/// </summary>
 	[TestMethod]
 	[DataRow("0.000000000000001", "0.000000000000001")]
 	[DataRow("-0.0000000000000000000000000001", "-0.0000000000000000000000000001")]
@@ -459,6 +522,9 @@ public class Utf8LysWriterShould
 		Assert.AreEqual($"key: {expectedText}\n", lys);
 	}
 
+	/// <summary>
+	/// Checks that float infinities and NaN are written as .inf, -.inf and .nan.
+	/// </summary>
 	[TestMethod]
 	public void WriteSingleNumberInfinityAndNaN()
 	{
@@ -479,6 +545,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that double infinities and NaN are written as .inf, -.inf and .nan.
+	/// </summary>
 	[TestMethod]
 	public void WriteDoubleNumberInfinityAndNaN()
 	{
@@ -499,6 +568,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that booleans, also nullable and null ones, are written as yes, no and null.
+	/// </summary>
 	[TestMethod]
 	public void WriteBooleans()
 	{
@@ -523,6 +595,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a null property is written as null.
+	/// </summary>
 	[TestMethod]
 	public void WriteNull()
 	{
@@ -539,6 +614,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a DateTime is written in ISO format with only as many time digits as it needs.
+	/// </summary>
 	[TestMethod]
 	public void WriteDateTime()
 	{
@@ -568,6 +646,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a UTC DateTime is written with the Z zone.
+	/// </summary>
 	[TestMethod]
 	public void WriteUtcDateTimeWithZone()
 	{
@@ -582,6 +663,9 @@ public class Utf8LysWriterShould
 		Assert.AreEqual("key: 2024-07-31T23:58Z\n", lys);
 	}
 
+	/// <summary>
+	/// Checks that a local DateTime is written with an offset that reads back as the same instant.
+	/// </summary>
 	[TestMethod]
 	public void WriteLocalDateTimeAsSameInstant()
 	{
@@ -601,6 +685,9 @@ public class Utf8LysWriterShould
 		Assert.AreEqual(new DateTimeOffset(localDateTime), reader.GetDateTimeOffset());
 	}
 
+	/// <summary>
+	/// Checks that a local DateTime is written with a numeric offset instead of Z.
+	/// </summary>
 	[TestMethod]
 	public void WriteLocalDateTimeWithNumericOffset()
 	{
@@ -616,6 +703,9 @@ public class Utf8LysWriterShould
 		Assert.MatchesRegex(@"^key: 2024-07-31T23:58[+-][0-9]{2}:[0-9]{2}\n\z", lys);
 	}
 
+	/// <summary>
+	/// Checks that a raw string is written as a list item, followed by another item.
+	/// </summary>
 	[TestMethod]
 	public void WriteRawStringInList()
 	{
@@ -636,6 +726,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a DateTimeOffset is written with its numeric offset, or Z for a zero offset.
+	/// </summary>
 	[TestMethod]
 	public void WriteDateTimeWithOffset()
 	{
@@ -660,6 +753,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a DateOnly, also a nullable and a null one, is written in ISO format.
+	/// </summary>
 	[TestMethod]
 	public void WriteDate()
 	{
@@ -680,6 +776,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a TimeOnly is written with only as many digits as it needs.
+	/// </summary>
 	[TestMethod]
 	public void WriteTime()
 	{
@@ -710,6 +809,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a list with one string is written as a single dash line.
+	/// </summary>
 	[TestMethod]
 	public void WriteListWithSingleItem()
 	{
@@ -726,6 +828,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a list with several strings is written as one dash line per item.
+	/// </summary>
 	[TestMethod]
 	public void WriteListWithMultipleItems()
 	{
@@ -746,6 +851,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a list in an object property is written as indented dash lines below the
+	/// property name.
+	/// </summary>
 	[TestMethod]
 	public void WriteListInObject()
 	{
@@ -770,6 +879,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that a list in a list starts on the line of the outer item's dash.
+	/// </summary>
 	[TestMethod]
 	public void WriteListInList()
 	{
@@ -792,6 +904,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that lists nested three levels deep start on the line of the outer dashes and are
+	/// indented by their depth.
+	/// </summary>
 	[TestMethod]
 	public void WriteListInListInList()
 	{
@@ -820,6 +936,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an object in a list starts on the line of the item's dash and indents its
+	/// following properties.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectInList()
 	{
@@ -842,6 +962,10 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an object in an object property is written as indented properties below the
+	/// property name.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectInObject()
 	{
@@ -866,6 +990,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that objects nested three levels deep are indented by their depth.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectInObjectInObject()
 	{
@@ -892,6 +1019,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an object in a list in an object property is written as an indented list item.
+	/// </summary>
 	[TestMethod]
 	public void WriteObjectInListInObject()
 	{
@@ -916,6 +1046,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that an empty list is written as the property name alone.
+	/// </summary>
 	[TestMethod]
 	public void WriteEmptyList()
 	{
@@ -934,6 +1067,9 @@ public class Utf8LysWriterShould
 			""", true), lys);
 	}
 
+	/// <summary>
+	/// Checks that empty objects are written as their property names alone.
+	/// </summary>
 	[TestMethod]
 	public void WriteEmptyObject()
 	{

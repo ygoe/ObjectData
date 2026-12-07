@@ -10,11 +10,11 @@ public abstract partial class ObjectGraph
 	/// </summary>
 	/// <remarks>
 	/// The generated code calls this to create the right derived class before it reads an object.
-	/// The reader is passed by value, so the method scans ahead on a copy.
+	/// The reader is passed by value (not <see langword="ref"/>), so the method scans ahead on a
+	/// copy.
 	/// </remarks>
 	/// <returns>The value of the <see cref="TypeNameProperty"/> property; or null if it is missing or null.</returns>
 	/// <exception cref="LysException">The type discriminator is not a string.</exception>
-	// reader is intentionally copied here (not `ref`) to have a branched-off reader
 	public static string? ReadTypeName(Utf8LysReader reader) => ReadTypeName(ref reader);
 
 	/// <summary>

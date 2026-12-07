@@ -9,6 +9,10 @@ namespace Unclassified.ObjectData.UnitTests;
 [TestClass]
 public class ObjectGraphJsonShouldFailTo
 {
+	/// <summary>
+	/// Checks that a type name that is not a string throws a JsonSerializationException at the type
+	/// name's value.
+	/// </summary>
 	[TestMethod]
 	public void ReadInvalidTypeNameType()
 	{
@@ -27,6 +31,10 @@ public class ObjectGraphJsonShouldFailTo
 			3, 13);
 	}
 
+	/// <summary>
+	/// Checks that a type name without a derived type throws a JsonSerializationException at the
+	/// type name's value.
+	/// </summary>
 	[TestMethod]
 	public void ReadUnknownTypeName()
 	{
@@ -45,6 +53,10 @@ public class ObjectGraphJsonShouldFailTo
 			3, 13);
 	}
 
+	/// <summary>
+	/// Checks that a document that is a list instead of an object throws a
+	/// JsonSerializationException at its start.
+	/// </summary>
 	[TestMethod]
 	public void ReadRootList()
 	{
@@ -62,6 +74,10 @@ public class ObjectGraphJsonShouldFailTo
 			1, 1);
 	}
 
+	/// <summary>
+	/// Checks that a collection that is an object instead of a list throws a
+	/// JsonSerializationException at the object.
+	/// </summary>
 	[TestMethod]
 	public void ReadNonListCollection()
 	{
@@ -80,6 +96,10 @@ public class ObjectGraphJsonShouldFailTo
 			2, 19);
 	}
 
+	/// <summary>
+	/// Checks that a collection item that is not an object throws a JsonSerializationException at
+	/// the item.
+	/// </summary>
 	[TestMethod]
 	public void ReadNonObjectCollectionItem()
 	{
@@ -98,6 +118,10 @@ public class ObjectGraphJsonShouldFailTo
 			3, 5);
 	}
 
+	/// <summary>
+	/// Checks that a collection name that the graph does not have throws a
+	/// JsonSerializationException at the name.
+	/// </summary>
 	[TestMethod]
 	public void ReadUnknownCollection()
 	{
@@ -119,6 +143,10 @@ public class ObjectGraphJsonShouldFailTo
 			5, 3);
 	}
 
+	/// <summary>
+	/// Checks that a collection file that contains another collection throws a
+	/// JsonSerializationException at the collection name.
+	/// </summary>
 	[TestMethod]
 	public void ReadWrongCollectionFromFiles()
 	{
@@ -139,6 +167,9 @@ public class ObjectGraphJsonShouldFailTo
 			2, 3);
 	}
 
+	/// <summary>
+	/// Checks that an empty source throws a JsonException.
+	/// </summary>
 	[TestMethod]
 	public void ReadEmptySource()
 	{
@@ -148,6 +179,10 @@ public class ObjectGraphJsonShouldFailTo
 		Assert.Throws<JsonException>(() => objectGraph.ReadJson([]));
 	}
 
+	/// <summary>
+	/// Checks that a second item with the same key throws a JsonSerializationException at that
+	/// item's key.
+	/// </summary>
 	[TestMethod]
 	public void ReadDuplicateKey()
 	{
@@ -160,6 +195,9 @@ public class ObjectGraphJsonShouldFailTo
 			1, 33);
 	}
 
+	/// <summary>
+	/// Checks that a type name that is an object throws a JsonSerializationException at the object.
+	/// </summary>
 	[TestMethod]
 	public void ReadObjectAsTypeName()
 	{
@@ -172,6 +210,10 @@ public class ObjectGraphJsonShouldFailTo
 			1, 29);
 	}
 
+	/// <summary>
+	/// Checks that an invalid, out-of-range or wrongly typed property value throws a
+	/// JsonSerializationException with the position of the value.
+	/// </summary>
 	[TestMethod]
 	[DataRow("""{"universities":[{"id":1,"field":"unknown"}]}""", "Invalid UniField value \"unknown\".", 34)]
 	[DataRow("""{"universities":[{"id":1,"score":1.5}]}""", "Invalid Int32 value 1.5.", 34)]
