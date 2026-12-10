@@ -177,6 +177,7 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 - A test where the operation reports to its caller that it did not do what was asked (it throws, returns an error result or `false` from a `Try` method, or a generator reports a diagnostic) goes into a second class `XxxShouldFailTo` next to it. Its method name is the attempted operation with the condition that prevents it, completing that sentence (`ObjectCollectionShouldFailTo.AddItemWithDuplicateKey`), not the check that detects it. A type gets an `XxxShouldFailTo` class only when it has such tests. An abstract test class shared by several implementations gets an abstract `XxxShouldFailTo` counterpart in the same way.
 - A test where the type declines, ignores, skips or limits something without reporting it shows ordinary behaviour and stays in `XxxShould`, named with the verb of the outcome (`IgnoreRemovingMissingItem`). What a failed operation leaves behind, such as state it keeps or rolls back, is also a behaviour of its own in `XxxShould` (`KeepExistingFileWhenWriteFails`).
 - Each `[TestMethod]` covers exactly one behaviour. Name it in concise PascalCase that completes the `XxxShould` sentence, without articles unless the name would be misread without them (`AddItemWithDuplicateKey`, not `AddAnItemWithADuplicateKey`).
+- A behaviour is what the code must do on one input or event, with all its required effects, which a test may check with several assertions. Parts of a test that depend on conditions of their own, which could each be varied and tested apart, belong into tests of their own.
 - A test file mirrors the directory and namespace of the type under test: `Unclassified.ObjectData/Lys/LysException.cs` is tested in `Unclassified.ObjectData.UnitTests/Lys/LysExceptionShould.cs`, namespace `Unclassified.ObjectData.UnitTests.Lys`. Split a large test class into partial class files by domain, like other classes.
 - A type whose tests would make one class too large may have one test class per entry point or per partial file, named `<Type><Domain>Should` (`ObjectGraphLysShould` for `ObjectGraph.Lys.cs`). This also avoids clashing method names where the parts have mirrored APIs.
 - Variants of one behaviour are `[DataRow]`s of one test method, or `[DynamicData]` where several tests share the rows, not separate methods.
@@ -212,6 +213,7 @@ Lys is the project's own YAML-like format and mostly a subset of YAML 1.2.2 (the
 
 - Feed the code under test its data the way it receives it in operation. Data that arrives by another path can have a different shape or timing, and the test would fail, or pass, for a reason that does not occur in operation.
 - Build values that the code under test receives from a file the way they arrive: parse Lys or JSON from text instead of constructing the objects in code, which can give a value a different runtime type.
+- Show the values that the expected result depends on in the test itself, not only as a helper's default. Otherwise a change of the default breaks the test or, worse, lets it pass without checking anything.
 
 ### Shared state
 
